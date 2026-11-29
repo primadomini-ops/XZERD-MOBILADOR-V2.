@@ -2,378 +2,312 @@
 package com.xzerd.mobilador
 
 import android.app.Activity
-import android.app.ActivityManager
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.net.Uri
+import android.graphics.Typeface
+import android.hardware.input.InputManager
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
+import android.net.Uri
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.View
-import android.view.ViewGroup
 import android.widget.*
-import android.content.res.ColorStateList
-
-data class GameEntry(
-    val name: String,
-    val packageName: String,
-    val icon: android.graphics.drawable.Drawable
-)
+import android.content.Context
 
 class MainActivity : Activity() {
 
-    private val prefs by lazy {
-        getSharedPreferences("xzerd_settings", MODE_PRIVATE)
-    }
+    private val bg = Color.rgb(10, 15, 28)
+    private val panel = Color.rgb(21, 29, 47)
+    private val cyan = Color.rgb(0, 220, 255)
+    private val white = Color.WHITE
+    private val muted = Color.LTGRAY
 
-    private val selectedGames = linkedSetOf<String>()
+    private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
 
-    private val cyan = Color.rgb(0, 220, 255)
-    private val dark = Color.rgb(10, 15, 27)
-    private val card = Color.rgb(20, 29, 46)
-    private val white = Color.WHITE
-    private val muted = Color.rgb(165, 180, 200)
+    private val preferences by lazy {
+        getSharedPreferences("xzerd_settings", Context.MODE_PRIVATE)
+    }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private data class Game(
+        val name: String,
+        val packageName: String
+    )
+
+    private val games = mutableListOf<Game>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        requestedOrientation =
-            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-
-        window.statusBarColor = dark
-        window.navigationBarColor = dark
-
-        selectedGames.addAll(
-            prefs.getStringSet("games", emptySet()) ?: emptySet()
-        )
-
-        createLayout()
-        showLibrary()
+        createInterface()
+        showDashboard()
     }
 
-    private fun createLayout() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(dark)
-        }
-
-        val header = LinearLayout(this).apply {
+    private fun createInterface() {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(12))
-            setBackgroundColor(Color.rgb(15, 23, 40))
-        }
-
-        val title = TextView(this).apply {
-            text = "XZERD"
-            textSize = 25f
-            setTextColor(cyan)
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }
-
-        val subtitle = TextView(this).apply {
-            text = "  MOBILADOR V2  |  ULTIMATE GAMING LAUNCHER"
-            textSize = 12f
-            setTextColor(white)
-        }
-
-        header.addView(title)
-        header.addView(subtitle)
-
-        root.addView(
-            header,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(65)
-            )
-        )
-
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(bg)
         }
 
         val sidebar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(Color.rgb(13, 20, 34))
+            gravity = Gravity.TOP
+            setPadding(12, 20, 12, 12)
+            setBackgroundColor(Color.rgb(15, 23, 39))
         }
 
-        addNav(sidebar, "🎮  GAME LIBRARY") { showLibrary() }
-        addNav(sidebar, "⌨  KEYBOARD & MOUSE") { showControls() }
-        addNav(sidebar, "⚡  PERFORMANCE") { showPerformance() }
-        addNav(sidebar, "◈  FLOATING PANEL") { openFloatingPanel() }
+        val logo = TextView(this).apply {
+            text = "XZERD"
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cyan)
+            gravity = Gravity.CENTER
+            setPadding(5, 10, 5, 25)
+        }
 
-        body.addView(
-            sidebar,
-            LinearLayout.LayoutParams(dp(205), ViewGroup.LayoutParams.MATCH_PARENT)
-        )
+        sidebar.addView(logo)
+
+        addMenu(sidebar, "HOME") { showDashboard() }
+        addMenu(sidebar, "MY GAMES") { showGames() }
+        addMenu(sidebar, "CONTROLS") { showControls() }
+        addMenu(sidebar, "BOOSTER") { showPerformance() }
+        addMenu(sidebar, "FLOATING") { openFloatingPanel() }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+        }
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            setPadding(18, 20, 18, 20)
         }
 
-        body.addView(
-            content,
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        scroll.addView(content)
+
+        root.addView(
+            sidebar,
+            LinearLayout.LayoutParams(dp(145), -1)
         )
 
         root.addView(
-            body,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
+            scroll,
+            LinearLayout.LayoutParams(0, -1, 1f)
         )
 
         setContentView(root)
     }
 
-    private fun addNav(
+    private fun addMenu(
         parent: LinearLayout,
         label: String,
         action: () -> Unit
     ) {
-        val button = makeButton(label)
-        button.textSize = 12f
+        val button = Button(this).apply {
+            text = label
+            textSize = 11f
+            setTextColor(white)
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { action() }
+        }
+
         parent.addView(
             button,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(52)
-            ).apply {
-                bottomMargin = dp(9)
-            }
+            LinearLayout.LayoutParams(-1, dp(55))
         )
-        button.setOnClickListener { action() }
     }
 
-    private fun makeButton(label: String): Button {
-        return Button(this).apply {
-            text = label
-            textSize = 13f
-            isAllCaps = false
-            setTextColor(white)
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(27, 43, 64))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(0, 150, 190))
-            }
-        }
-    }
-
-    private fun addHeading(title: String, description: String) {
+    private fun clearContent(title: String) {
         content.removeAllViews()
 
         val heading = TextView(this).apply {
             text = title
-            textSize = 23f
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
-            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, 18)
+        }
+
+        content.addView(heading)
+    }
+
+    private fun addCard(title: String, description: String) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(16, 14, 16, 14)
+            setBackgroundColor(panel)
+        }
+
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cyan)
         }
 
         val detail = TextView(this).apply {
             text = description
-            textSize = 12f
+            textSize = 13f
             setTextColor(muted)
+            setPadding(0, 8, 0, 0)
         }
 
-        content.addView(heading)
-        content.addView(detail)
+        card.addView(heading)
+        card.addView(detail)
+
+        val params = LinearLayout.LayoutParams(-1, -2)
+        params.bottomMargin = dp(12)
+        content.addView(card, params)
     }
 
-    private fun queryApps(): List<GameEntry> {
+    private fun addButton(label: String, action: () -> Unit) {
+        val button = Button(this).apply {
+            text = label
+            setTextColor(white)
+            setBackgroundColor(Color.rgb(0, 115, 160))
+            setOnClickListener { action() }
+        }
+
+        val params = LinearLayout.LayoutParams(-1, dp(52))
+        params.bottomMargin = dp(10)
+        content.addView(button, params)
+    }
+
+    private fun showDashboard() {
+        clearContent("XZERD MOBILADOR V2")
+
+        addCard(
+            "ULTIMATE GAMING LAUNCHER",
+            "Launcher gaming Android dengan dukungan keyboard dan mouse."
+        )
+
+        addCard(
+            "DEVICE",
+            "${Build.MANUFACTURER} ${Build.MODEL}"
+        )
+
+        addCard(
+            "ANDROID",
+            "Android ${Build.VERSION.RELEASE} | SDK ${Build.VERSION.SDK_INT}"
+        )
+
+        addCard(
+            "GAME LIBRARY",
+            "${games.size} aplikasi tersimpan"
+        )
+
+        addButton("BUKA MY GAMES") {
+            showGames()
+        }
+
+        addButton("PERIKSA KEYBOARD & MOUSE") {
+            showControls()
+        }
+
+        addButton("FLOATING GAMING PANEL") {
+            openFloatingPanel()
+        }
+    }
+
+    private fun showGames() {
+        clearContent("MY GAME LIBRARY")
+
+        addButton("+ TAMBAHKAN GAME") {
+            showAvailableApps()
+        }
+
+        if (games.isEmpty()) {
+            addCard(
+                "BELUM ADA GAME",
+                "Tekan tombol tambah untuk memilih aplikasi."
+            )
+            return
+        }
+
+        games.forEach { game ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(14, 12, 14, 12)
+                setBackgroundColor(panel)
+            }
+
+            val name = TextView(this).apply {
+                text = game.name
+                textSize = 17f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(white)
+            }
+
+            card.addView(name)
+
+            val launch = Button(this).apply {
+                text = "MAINkan / BUKA"
+                setOnClickListener {
+                    launchGame(game.packageName)
+                }
+            }
+
+            val remove = Button(this).apply {
+                text = "HAPUS DARI LIBRARY"
+                setOnClickListener {
+                    games.remove(game)
+                    showGames()
+                }
+            }
+
+            card.addView(launch)
+            card.addView(remove)
+
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.bottomMargin = dp(12)
+            content.addView(card, params)
+        }
+    }
+
+    private fun showAvailableApps() {
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
 
-        return packageManager.queryIntentActivities(intent, 0)
-            .mapNotNull { info ->
-                val packageName = info.activityInfo.packageName
-
-                if (packageName == packageNameForSelf()) {
-                    null
-                } else {
-                    try {
-                        GameEntry(
-                            info.loadLabel(packageManager).toString(),
-                            packageName,
-                            info.loadIcon(packageManager)
-                        )
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-            }
-            .distinctBy { it.packageName }
-            .sortedBy { it.name.lowercase() }
-    }
-
-    private fun packageNameForSelf() = packageName
-
-    private fun saveGames() {
-        prefs.edit()
-            .putStringSet("games", HashSet(selectedGames))
-            .apply()
-    }
-
-    private fun showLibrary() {
-        addHeading(
-            "MY GAME LIBRARY",
-            "Kelola aplikasi dan mulai game dari satu tempat."
-        )
-
-        val addButton = makeButton("+ TAMBAH GAME")
-        addButton.setOnClickListener { showAddGameDialog() }
-
-        content.addView(
-            addButton,
-            LinearLayout.LayoutParams(
-                dp(190),
-                dp(48)
-            ).apply {
-                topMargin = dp(14)
-                bottomMargin = dp(12)
-            }
-        )
-
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        val available = queryApps()
-        val games = available.filter {
-            selectedGames.contains(it.packageName)
-        }
-
-        if (games.isEmpty()) {
-            val empty = TextView(this).apply {
-                text = "Belum ada game ditambahkan.\nTekan + TAMBAH GAME untuk memilih aplikasi."
-                textSize = 15f
-                setTextColor(muted)
-                setPadding(dp(15), dp(25), dp(15), dp(25))
-            }
-            list.addView(empty)
-        }
-
-        games.forEach { game ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(7), dp(12), dp(7))
-                background = GradientDrawable().apply {
-                    setColor(card)
-                    cornerRadius = dp(13).toFloat()
-                }
+        val activities = packageManager
+            .queryIntentActivities(intent, 0)
+            .sortedBy {
+                it.loadLabel(packageManager).toString()
             }
 
-            val icon = ImageView(this).apply {
-                setImageDrawable(game.icon)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-
-            row.addView(
-                icon,
-                LinearLayout.LayoutParams(dp(42), dp(42))
-            )
-
-            val name = TextView(this).apply {
-                text = game.name
-                textSize = 15f
-                setTextColor(white)
-                setPadding(dp(12), 0, dp(8), 0)
-            }
-
-            row.addView(
-                name,
-                LinearLayout.LayoutParams(0, dp(48), 1f)
-            )
-
-            val play = makeButton("PLAY")
-            play.backgroundTintList = ColorStateList.valueOf(
-                Color.rgb(0, 125, 160)
-            )
-            play.setOnClickListener {
-                launchGame(game.packageName)
-            }
-
-            row.addView(
-                play,
-                LinearLayout.LayoutParams(dp(90), dp(43))
-            )
-
-            row.setOnLongClickListener {
-                AlertDialog.Builder(this)
-                    .setTitle("Hapus ${game.name}?")
-                    .setMessage("Game hanya dihapus dari daftar launcher, bukan dari HP.")
-                    .setNegativeButton("BATAL", null)
-                    .setPositiveButton("HAPUS") { _, _ ->
-                        selectedGames.remove(game.packageName)
-                        saveGames()
-                        showLibrary()
-                    }
-                    .show()
-                true
-            }
-
-            list.addView(
-                row,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(65)
-                ).apply {
-                    bottomMargin = dp(8)
-                }
-            )
-        }
-
-        scroll.addView(list)
-
-        content.addView(
-            scroll,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        )
-    }
-
-    private fun showAddGameDialog() {
-        val apps = queryApps().filter {
-            !selectedGames.contains(it.packageName)
-        }
-
-        if (apps.isEmpty()) {
+        if (activities.isEmpty()) {
             Toast.makeText(
                 this,
-                "Tidak ada aplikasi lain untuk ditambahkan.",
+                "Tidak ada aplikasi ditemukan.",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
-        val labels = apps.map { it.name }.toTypedArray()
+        val names = activities.map {
+            it.loadLabel(packageManager).toString()
+        }.toTypedArray()
 
         AlertDialog.Builder(this)
-            .setTitle("Pilih aplikasi atau game")
-            .setItems(labels) { _, index ->
-                selectedGames.add(apps[index].packageName)
-                saveGames()
-                showLibrary()
+            .setTitle("PILIH GAME / APLIKASI")
+            .setItems(names) { _, index ->
+                val info = activities[index]
+                val packageName = info.activityInfo.packageName
+                val name = info.loadLabel(packageManager).toString()
+
+                if (games.none { it.packageName == packageName }) {
+                    games.add(Game(name, packageName))
+                    Toast.makeText(
+                        this,
+                        "$name ditambahkan.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                showGames()
             }
-            .setNegativeButton("TUTUP", null)
+            .setNegativeButton("BATAL", null)
             .show()
     }
 
@@ -381,243 +315,131 @@ class MainActivity : Activity() {
         val launchIntent =
             packageManager.getLaunchIntentForPackage(packageName)
 
-        if (launchIntent == null) {
+        if (launchIntent != null) {
+            startActivity(launchIntent)
+        } else {
             Toast.makeText(
                 this,
                 "Aplikasi tidak dapat dibuka.",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        try {
-            startActivity(launchIntent)
-        } catch (_: Exception) {
-            Toast.makeText(
-                this,
-                "Gagal membuka aplikasi.",
                 Toast.LENGTH_SHORT
             ).show()
         }
     }
 
     private fun showControls() {
-        addHeading(
-            "KEYBOARD & MOUSE",
-            "Profil penggunaan perangkat eksternal."
-        )
+        clearContent("KEYBOARD & MOUSE")
 
-        val keyboardFound = InputDevice.getDeviceIds().any { id ->
-            val device = InputDevice.getDevice(id)
-            device != null &&
-                device.sources and InputDevice.SOURCE_KEYBOARD ==
+        var keyboardFound = false
+        var mouseFound = false
+
+        for (id in InputDevice.getDeviceIds()) {
+            val device = InputDevice.getDevice(id) ?: continue
+
+            if ((device.sources and InputDevice.SOURCE_KEYBOARD) ==
                 InputDevice.SOURCE_KEYBOARD
-        }
+            ) {
+                keyboardFound = true
+            }
 
-        val mouseFound = InputDevice.getDeviceIds().any { id ->
-            val device = InputDevice.getDevice(id)
-            device != null &&
-                device.sources and InputDevice.SOURCE_MOUSE ==
+            if ((device.sources and InputDevice.SOURCE_MOUSE) ==
                 InputDevice.SOURCE_MOUSE
+            ) {
+                mouseFound = true
+            }
         }
 
-        addInfoCard(
+        addCard(
             "KEYBOARD",
-            if (keyboardFound) "Perangkat keyboard terdeteksi"
-            else "Keyboard belum terdeteksi"
+            if (keyboardFound) "Perangkat keyboard terdeteksi."
+            else "Keyboard belum terdeteksi."
         )
 
-        addInfoCard(
+        addCard(
             "MOUSE",
-            if (mouseFound) "Perangkat mouse terdeteksi"
-            else "Mouse belum terdeteksi"
+            if (mouseFound) "Perangkat mouse terdeteksi."
+            else "Mouse belum terdeteksi."
         )
 
-        val note = TextView(this).apply {
-            text = "Mode: Keyboard + Mouse\n\n" +
-                "Input perangkat fisik diteruskan oleh Android ke game. " +
-                "Kontrol dalam game bergantung pada dukungan game tersebut. " +
-                "Aplikasi ini tidak mengubah sistem anti-cheat dan tidak " +
-                "menjamin pemetaan tombol universal."
-            textSize = 14f
-            setTextColor(white)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+        addCard(
+            "INFORMASI",
+            "Deteksi perangkat tidak berarti semua game mendukung kontrol keyboard dan mouse."
+        )
+
+        addButton("PERIKSA LAGI") {
+            showControls()
         }
+    }
 
-        content.addView(note)
+    private fun showPerformance() {
+        clearContent("GAMING BOOSTER")
 
-        val label = TextView(this).apply {
-            text = "PROFIL SENSITIVITAS: ${prefs.getInt("sensitivity", 50)}"
-            textSize = 15f
-            setTextColor(cyan)
-            setPadding(0, dp(14), 0, dp(5))
-        }
+        val runtime = Runtime.getRuntime()
+        val maxMemory = runtime.maxMemory() / (1024 * 1024)
+        val usedMemory =
+            (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
 
-        content.addView(label)
+        addCard(
+            "MEMORY INFORMATION",
+            "Memori aplikasi: $usedMemory MB\nBatas memori aplikasi: $maxMemory MB"
+        )
 
-        val seek = SeekBar(this).apply {
-            max = 100
-            progress = prefs.getInt("sensitivity", 50)
-            progressTintList = ColorStateList.valueOf(cyan)
-            thumbTintList = ColorStateList.valueOf(cyan)
-            setOnSeekBarChangeListener(
-                object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(
-                        bar: SeekBar?,
-                        value: Int,
-                        fromUser: Boolean
-                    ) {
-                        label.text = "PROFIL SENSITIVITAS: $value"
-                        if (fromUser) {
-                            prefs.edit()
-                                .putInt("sensitivity", value)
-                                .apply()
-                        }
-                    }
+        addCard(
+            "DEVICE INFORMATION",
+            "${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE}"
+        )
 
-                    override fun onStartTrackingTouch(bar: SeekBar?) {}
-                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+        addCard(
+            "CATATAN",
+            "Panel ini menampilkan informasi perangkat. " +
+                "Aplikasi tidak dapat menjamin peningkatan FPS atau mengubah batas performa sistem."
+        )
+
+        addButton("BUKA PENGATURAN APLIKASI") {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.parse("package:$packageName")
                 }
             )
         }
 
-        content.addView(
-            seek,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(50)
+        addButton("PENGATURAN NOTIFIKASI") {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(
+                        Settings.EXTRA_APP_PACKAGE,
+                        packageName
+                    )
+                }
             )
-        )
-
-        val disclaimer = TextView(this).apply {
-            text = "Penggeser ini menyimpan nilai profil XZERD. " +
-                "Nilainya tidak mengubah sensitivitas internal game secara otomatis."
-            textSize = 11f
-            setTextColor(muted)
         }
-        content.addView(disclaimer)
-    }
-
-    private fun addInfoCard(title: String, description: String) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply {
-                setColor(card)
-                cornerRadius = dp(12).toFloat()
-            }
-        }
-
-        val heading = TextView(this).apply {
-            text = title
-            textSize = 13f
-            setTextColor(cyan)
-        }
-
-        val detail = TextView(this).apply {
-            text = description
-            textSize = 14f
-            setTextColor(white)
-        }
-
-        box.addView(heading)
-        box.addView(detail)
-
-        content.addView(
-            box,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(65)
-            ).apply {
-                topMargin = dp(8)
-            }
-        )
-    }
-
-    private fun showPerformance() {
-        addHeading(
-            "PERFORMANCE CENTER",
-            "Informasi memori dan pengaturan perangkat."
-        )
-
-        val manager = getSystemService(Context.ACTIVITY_SERVICE)
-                as ActivityManager
-
-        val memory = ActivityManager.MemoryInfo()
-        manager.getMemoryInfo(memory)
-
-        val availableMb = memory.availMem / (1024 * 1024)
-        val totalMb = memory.totalMem / (1024 * 1024)
-
-        addInfoCard(
-            "MEMORI TERSEDIA",
-            "$availableMb MB dari $totalMb MB"
-        )
-
-        addInfoCard(
-            "ANDROID",
-            "SDK ${android.os.Build.VERSION.SDK_INT}"
-        )
-
-        addInfoCard(
-            "PERANGKAT",
-            android.os.Build.MODEL
-        )
-
-        val settingsButton = makeButton("BUKA PENGATURAN APLIKASI")
-        settingsButton.setOnClickListener {
-            val intent = Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
-        }
-
-        content.addView(
-            settingsButton,
-            LinearLayout.LayoutParams(
-                dp(260),
-                dp(48)
-            ).apply {
-                topMargin = dp(15)
-            }
-        )
-
-        val note = TextView(this).apply {
-            text = "XZERD menampilkan informasi perangkat. " +
-                "Aplikasi tidak dapat menjamin peningkatan FPS, " +
-                "mengubah batas refresh rate, atau mendinginkan " +
-                "perangkat secara paksa."
-            textSize = 12f
-            setTextColor(muted)
-            setPadding(0, dp(12), 0, 0)
-        }
-        content.addView(note)
     }
 
     private fun openFloatingPanel() {
         if (!Settings.canDrawOverlays(this)) {
             AlertDialog.Builder(this)
-                .setTitle("Izin Floating Panel")
+                .setTitle("IZIN FLOATING PANEL")
                 .setMessage(
                     "Izinkan XZERD tampil di atas aplikasi lain " +
-                    "agar panel mengambang dapat digunakan."
+                        "agar panel mengambang dapat digunakan."
                 )
                 .setNegativeButton("BATAL", null)
                 .setPositiveButton("BUKA IZIN") { _, _ ->
-                    val intent = Intent(
+                    val permissionIntent = Intent(
                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:$packageName")
                     )
-                    startActivity(intent)
+                    startActivity(permissionIntent)
                 }
                 .show()
             return
         }
 
-        startService(
-            Intent(this, FloatingPanelService::class.java)
+        val panelIntent = Intent().setClassName(
+            this,
+            "$packageName.FloatingPanelService"
         )
+
+        startService(panelIntent)
 
         Toast.makeText(
             this,
@@ -626,13 +448,7 @@ class MainActivity : Activity() {
         ).show()
     }
 
-    private fun addInfoText(text: String) {
-        val view = TextView(this).apply {
-            this.text = text
-            textSize = 14f
-            setTextColor(white)
-            setPadding(0, dp(10), 0, dp(10))
-        }
-        content.addView(view)
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
     }
 }
