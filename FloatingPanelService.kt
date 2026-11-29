@@ -9,11 +9,11 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -21,12 +21,12 @@ import android.widget.Toast
 class FloatingPanelService : Service() {
 
     private lateinit var windowManager: WindowManager
-    private var panelView: LinearLayout? = null
-    private lateinit var windowParams: WindowManager.LayoutParams
+    private var floatingView: View? = null
+    private var expanded = true
+    private lateinit var body: LinearLayout
 
-    private val cyan = Color.rgb(0, 220, 255)
-    private val dark = Color.rgb(10, 17, 31)
-    private val card = Color.rgb(24, 36, 55)
+    private val red = Color.rgb(255, 35, 65)
+    private val dark = Color.rgb(15, 17, 25)
     private val white = Color.WHITE
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -37,222 +37,151 @@ class FloatingPanelService : Service() {
         startId: Int
     ): Int {
 
-        if (panelView == null) {
-            showPanel()
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(
+                this,
+                "Izinkan XZERD tampil di atas aplikasi lain",
+                Toast.LENGTH_LONG
+            ).show()
+            stopSelf()
+            return START_NOT_STICKY
         }
 
-        return START_NOT_STICKY
+        if (floatingView == null) {
+            showFloatingPanel()
+        }
+
+        return START_STICKY
     }
 
-    private fun showPanel() {
-        windowManager =
-            getSystemService(WINDOW_SERVICE) as WindowManager
+    private fun showFloatingPanel() {
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(12))
-            background = roundedBackground(dark, 18)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = rounded(dark, 16, red)
         }
 
-        panelView = root
-
-        // HEADER
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
         }
 
         val title = TextView(this).apply {
-            text = "XZERD  |  GAMING HUD"
-            textSize = 15f
+            text = "XZERD  •  GAMING HUD"
+            textSize = 12f
+            setTextColor(red)
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(cyan)
-            gravity = Gravity.CENTER_VERTICAL
         }
 
-        val close = TextView(this).apply {
-            text = "  ✕  "
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(white)
+        val collapse = TextView(this).apply {
+            text = "−"
+            textSize = 23f
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(5), dp(8), dp(5))
-            background = roundedBackground(
-                Color.rgb(150, 35, 45),
-                10
-            )
-
-            setOnClickListener {
-                stopSelf()
-            }
+            setTextColor(white)
         }
 
         header.addView(
             title,
-            LinearLayout.LayoutParams(0, dp(42), 1f)
+            LinearLayout.LayoutParams(0, dp(35), 1f)
         )
 
         header.addView(
-            close,
-            LinearLayout.LayoutParams(dp(48), dp(38))
+            collapse,
+            LinearLayout.LayoutParams(dp(35), dp(35))
         )
 
         root.addView(header)
 
-        // DRAG PANEL USING HEADER
-        header.setOnTouchListener(
-            object : View.OnTouchListener {
-
-                private var initialX = 0
-                private var initialY = 0
-                private var touchX = 0f
-                private var touchY = 0f
-
-                override fun onTouch(
-                    view: View,
-                    event: MotionEvent
-                ): Boolean {
-
-                    when (event.action) {
-
-                        MotionEvent.ACTION_DOWN -> {
-                            initialX = windowParams.x
-                            initialY = windowParams.y
-                            touchX = event.rawX
-                            touchY = event.rawY
-                            return true
-                        }
-
-                        MotionEvent.ACTION_MOVE -> {
-                            windowParams.x =
-                                initialX + (event.rawX - touchX).toInt()
-
-                            windowParams.y =
-                                initialY + (event.rawY - touchY).toInt()
-
-                            try {
-                                windowManager.updateViewLayout(
-                                    root,
-                                    windowParams
-                                )
-                            } catch (_: Exception) {
-                            }
-
-                            return true
-                        }
-
-                        MotionEvent.ACTION_UP -> {
-                            return true
-                        }
-                    }
-
-                    return false
-                }
-            }
-        )
-
-        // DEVICE INFORMATION
-        val info = TextView(this).apply {
-            text = "DEVICE INFORMATION"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(cyan)
-            setPadding(0, dp(12), 0, dp(5))
+        body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(5), 0, 0)
         }
 
-        root.addView(info)
-
-        val deviceInfo = TextView(this).apply {
-            text = "${Build.MANUFACTURER} ${Build.MODEL}\n" +
-                "Android ${Build.VERSION.RELEASE}"
-
-            textSize = 12f
-            setTextColor(white)
-            setPadding(dp(10), dp(9), dp(10), dp(9))
-            background = roundedBackground(card, 10)
-        }
-
-        root.addView(
-            deviceInfo,
-            LinearLayout.LayoutParams(-1, -2)
-        )
-
-        // MEMORY INFORMATION
-        val runtime = Runtime.getRuntime()
-
-        val usedMemory =
-            (runtime.totalMemory() - runtime.freeMemory()) /
-                (1024 * 1024)
-
-        val memory = TextView(this).apply {
-            text = "APP MEMORY: $usedMemory MB"
-            textSize = 12f
-            setTextColor(white)
-            setPadding(0, dp(12), 0, dp(12))
-        }
-
-        root.addView(memory)
-
-        // OPEN LAUNCHER BUTTON
-        val launcherButton = createButton("OPEN XZERD LAUNCHER")
-
-        launcherButton.setOnClickListener {
+        addHudButton(body, "OPEN XZERD LAUNCHER") {
             val intent = Intent(
                 this,
                 MainActivity::class.java
             ).apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-
             startActivity(intent)
         }
 
-        root.addView(
-            launcherButton,
-            buttonParams()
-        )
+        addHudButton(body, "KEYMAPPER EDITOR") {
+            val intent = Intent(
+                this,
+                KeymapperActivity::class.java
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        }
 
-        // REFRESH BUTTON
-        val refreshButton = createButton("REFRESH INFORMATION")
-
-        refreshButton.setOnClickListener {
-            val currentRuntime = Runtime.getRuntime()
-
-            val currentMemory =
-                (currentRuntime.totalMemory() -
-                    currentRuntime.freeMemory()) /
-                    (1024 * 1024)
-
-            memory.text = "APP MEMORY: $currentMemory MB"
-
+        addHudButton(body, "REFRESH INFORMATION") {
             Toast.makeText(
                 this,
-                "Informasi diperbarui",
+                "XZERD HUD aktif",
                 Toast.LENGTH_SHORT
             ).show()
         }
 
-        root.addView(
-            refreshButton,
-            buttonParams()
-        )
-
-        // CLOSE BUTTON
-        val closeButton = createButton("CLOSE PANEL")
-
-        closeButton.setOnClickListener {
+        addHudButton(body, "CLOSE HUD") {
             stopSelf()
         }
 
-        root.addView(
-            closeButton,
-            buttonParams()
-        )
+        root.addView(body)
 
-        // WINDOW SETTINGS
+        collapse.setOnClickListener {
+            expanded = !expanded
+            body.visibility =
+                if (expanded) View.VISIBLE else View.GONE
+            collapse.text = if (expanded) "−" else "+"
+        }
+
+        header.setOnTouchListener(object : View.OnTouchListener {
+            private var initialX = 0
+            private var initialY = 0
+            private var initialTouchX = 0f
+            private var initialTouchY = 0f
+
+            override fun onTouch(
+                view: View,
+                event: MotionEvent
+            ): Boolean {
+                val params = floatingView?.layoutParams
+                    as? WindowManager.LayoutParams
+                    ?: return false
+
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initialX = params.x
+                        initialY = params.y
+                        initialTouchX = event.rawX
+                        initialTouchY = event.rawY
+                        return true
+                    }
+
+                    MotionEvent.ACTION_MOVE -> {
+                        params.x = initialX +
+                            (event.rawX - initialTouchX).toInt()
+
+                        params.y = initialY +
+                            (event.rawY - initialTouchY).toInt()
+
+                        windowManager.updateViewLayout(
+                            floatingView,
+                            params
+                        )
+                        return true
+                    }
+                }
+                return false
+            }
+        })
+
         val windowType =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -260,82 +189,86 @@ class FloatingPanelService : Service() {
                 WindowManager.LayoutParams.TYPE_PHONE
             }
 
-        windowParams = WindowManager.LayoutParams(
-            dp(300),
+        val params = WindowManager.LayoutParams(
+            dp(245),
             WindowManager.LayoutParams.WRAP_CONTENT,
             windowType,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = dp(15)
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
             y = dp(100)
         }
 
+        floatingView = root
+
         try {
-            windowManager.addView(root, windowParams)
+            windowManager.addView(root, params)
         } catch (e: Exception) {
-            panelView = null
+            floatingView = null
             stopSelf()
-            Toast.makeText(
-                this,
-                "Panel gagal dibuka. Periksa izin overlay.",
-                Toast.LENGTH_LONG
-            ).show()
         }
     }
 
-    private fun createButton(label: String): Button {
-        return Button(this).apply {
+    private fun addHudButton(
+        parent: LinearLayout,
+        label: String,
+        action: () -> Unit
+    ) {
+        val button = TextView(this).apply {
             text = label
             textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
             setTextColor(white)
-            background = roundedBackground(
-                Color.rgb(0, 105, 150),
-                10
+            typeface = Typeface.DEFAULT_BOLD
+            background = rounded(
+                Color.rgb(35, 37, 49),
+                9,
+                Color.rgb(75, 45, 55)
             )
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+            setOnClickListener { action() }
         }
+
+        parent.addView(
+            button,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(42)
+            ).apply {
+                bottomMargin = dp(7)
+            }
+        )
     }
 
-    private fun buttonParams(): LinearLayout.LayoutParams {
-        return LinearLayout.LayoutParams(
-            -1,
-            dp(45)
-        ).apply {
-            topMargin = dp(6)
-        }
-    }
-
-    private fun roundedBackground(
+    private fun rounded(
         color: Int,
-        radius: Int
+        radius: Int,
+        stroke: Int
     ): GradientDrawable {
-
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), stroke)
         }
     }
 
     private fun dp(value: Int): Int {
-        return (
-            value * resources.displayMetrics.density
-        ).toInt()
+        return (value * resources.displayMetrics.density).toInt()
     }
 
     override fun onDestroy() {
         super.onDestroy()
 
-        try {
-            panelView?.let {
-                if (it.parent != null) {
-                    windowManager.removeView(it)
-                }
+        floatingView?.let {
+            try {
+                windowManager.removeView(it)
+            } catch (_: Exception) {
             }
-        } catch (_: Exception) {
         }
 
-        panelView = null
+        floatingView = null
     }
 }
