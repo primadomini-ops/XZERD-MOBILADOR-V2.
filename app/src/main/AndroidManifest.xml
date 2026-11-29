@@ -28,6 +28,11 @@
 
         </activity>
 
+        <activity
+            android:name=".KeymapperActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
         <service
             android:name=".FloatingPanelService"
             android:exported="false" />
