@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -22,6 +23,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -40,6 +42,7 @@ class MainActivity : Activity() {
     private val red = Color.rgb(255, 45, 65)
     private val white = Color.WHITE
     private val muted = Color.rgb(160, 160, 175)
+    private val green = Color.rgb(70, 230, 140)
 
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
@@ -74,11 +77,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
 
-        root.addView(
-            content,
-            FrameLayout.LayoutParams(-1, -1)
-        )
-
+        root.addView(content, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
         showDashboard()
@@ -100,10 +99,7 @@ class MainActivity : Activity() {
             textSize = 100f
             gravity = Gravity.CENTER
             setTextColor(red)
-            typeface = Typeface.create(
-                "sans-serif-black",
-                Typeface.BOLD
-            )
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
         }
 
         val title = TextView(this).apply {
@@ -112,10 +108,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             letterSpacing = 0.18f
             setTextColor(white)
-            typeface = Typeface.create(
-                "sans-serif-black",
-                Typeface.BOLD
-            )
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
         }
 
         val subtitle = TextView(this).apply {
@@ -143,16 +136,8 @@ class MainActivity : Activity() {
 
             setOnClickListener {
                 soundEnabled = !soundEnabled
-                prefs.edit()
-                    .putBoolean("intro_sound", soundEnabled)
-                    .apply()
-
-                text = if (soundEnabled) {
-                    "♫ SOUND ON"
-                } else {
-                    "♫ SOUND OFF"
-                }
-
+                prefs.edit().putBoolean("intro_sound", soundEnabled).apply()
+                text = if (soundEnabled) "♫ SOUND ON" else "♫ SOUND OFF"
                 if (soundEnabled) playStartupTone()
             }
         }
@@ -163,10 +148,7 @@ class MainActivity : Activity() {
 
         val track = FrameLayout(this).apply {
             background = rounded(Color.rgb(45, 45, 55), 10)
-            addView(
-                loading,
-                FrameLayout.LayoutParams(0, 7)
-            )
+            addView(loading, FrameLayout.LayoutParams(0, 7))
         }
 
         overlay.addView(logo)
@@ -179,25 +161,13 @@ class MainActivity : Activity() {
         trackParams.topMargin = 22
         trackParams.bottomMargin = 25
         overlay.addView(track, trackParams)
-
         overlay.addView(soundButton)
 
-        root.addView(
-            overlay,
-            FrameLayout.LayoutParams(-1, -1)
-        )
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
 
-        val fade = ObjectAnimator.ofFloat(
-            overlay, "alpha", 0f, 1f
-        )
-
-        val scaleX = ObjectAnimator.ofFloat(
-            logo, "scaleX", 0.5f, 1f
-        )
-
-        val scaleY = ObjectAnimator.ofFloat(
-            logo, "scaleY", 0.5f, 1f
-        )
+        val fade = ObjectAnimator.ofFloat(overlay, "alpha", 0f, 1f)
+        val scaleX = ObjectAnimator.ofFloat(logo, "scaleX", 0.5f, 1f)
+        val scaleY = ObjectAnimator.ofFloat(logo, "scaleY", 0.5f, 1f)
 
         AnimatorSet().apply {
             playTogether(fade, scaleX, scaleY)
@@ -208,39 +178,31 @@ class MainActivity : Activity() {
 
         ValueAnimator.ofInt(0, 220).apply {
             duration = 2200
-
             addUpdateListener {
                 val params = loading.layoutParams
                 params.width = it.animatedValue as Int
                 loading.layoutParams = params
             }
-
             start()
         }
 
         if (soundEnabled) {
-            handler.postDelayed({
-                playStartupTone()
-            }, 400)
+            handler.postDelayed({ playStartupTone() }, 400)
         }
 
         handler.postDelayed({
             status.text = "SYSTEM ONLINE"
-            status.setTextColor(Color.rgb(80, 255, 150))
+            status.setTextColor(green)
         }, 2200)
 
         handler.postDelayed({
-            ObjectAnimator.ofFloat(
-                overlay, "alpha", 1f, 0f
-            ).apply {
+            ObjectAnimator.ofFloat(overlay, "alpha", 1f, 0f).apply {
                 duration = 550
-
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
                         root.removeView(overlay)
                     }
                 })
-
                 start()
             }
         }, 3000)
@@ -251,16 +213,9 @@ class MainActivity : Activity() {
 
         try {
             tone?.release()
-            tone = ToneGenerator(
-                AudioManager.STREAM_MUSIC,
-                65
-            )
-            tone?.startTone(
-                ToneGenerator.TONE_PROP_ACK,
-                180
-            )
+            tone = ToneGenerator(AudioManager.STREAM_MUSIC, 65)
+            tone?.startTone(ToneGenerator.TONE_PROP_ACK, 180)
         } catch (_: Exception) {
-            // Audio tidak tersedia.
         }
     }
 
@@ -282,10 +237,7 @@ class MainActivity : Activity() {
             text = "XZERD"
             textSize = 34f
             setTextColor(red)
-            typeface = Typeface.create(
-                "sans-serif-black",
-                Typeface.BOLD
-            )
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = 0.15f
         }
         page.addView(header)
@@ -310,63 +262,36 @@ class MainActivity : Activity() {
             setPadding(18, 18, 18, 18)
             background = rounded(panel, 18)
         }
-
         page.addView(status, matchWrap())
 
         addSpace(page, 20)
         addSectionTitle(page, "GAMING CENTER")
 
-        addMenuButton(
-            page,
-            "MY GAME LIBRARY",
-            "Find and launch installed applications"
-        ) {
+        addMenuButton(page, "MY GAME LIBRARY", "Game Library Pro") {
             showGameLibrary()
         }
 
-        addMenuButton(
-            page,
-            "KEYMAPPER EDITOR",
-            "Create and arrange visual controls"
-        ) {
+        addMenuButton(page, "KEYMAPPER EDITOR", "Create and arrange visual controls") {
             try {
-                startActivity(
-                    Intent(this, KeymapperActivity::class.java)
-                )
+                startActivity(Intent(this, KeymapperActivity::class.java))
             } catch (_: Exception) {
                 toast("Keymapper belum tersedia.")
             }
         }
 
-        addMenuButton(
-            page,
-            "FLOATING GAMING HUD",
-            "Open floating control panel"
-        ) {
+        addMenuButton(page, "FLOATING GAMING HUD", "Open floating control panel") {
             openFloatingPanel()
         }
 
-        addMenuButton(
-            page,
-            "PERFORMANCE CENTER",
-            "Device information and system settings"
-        ) {
+        addMenuButton(page, "PERFORMANCE CENTER", "Device information and settings") {
             showPerformance()
         }
 
-        addMenuButton(
-            page,
-            "SENSITIVITY PROFILE",
-            "Save your preferred profile"
-        ) {
+        addMenuButton(page, "SENSITIVITY PROFILE", "Save your preferred profile") {
             showSensitivity()
         }
 
-        addMenuButton(
-            page,
-            "INTRO SOUND SETTINGS",
-            "Enable or mute startup sound"
-        ) {
+        addMenuButton(page, "INTRO SOUND SETTINGS", "Enable or mute startup sound") {
             showSoundSettings()
         }
 
@@ -379,20 +304,31 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(5, 18, 5, 18)
         }
-
         page.addView(footer)
     }
 
-    // ================= GAME LIBRARY =================
+    // ================= GAME LIBRARY PRO =================
 
     private data class GameItem(
         val label: String,
-        val packageName: String
+        val packageName: String,
+        val icon: Drawable
     )
+
+    private fun getFavorites(): MutableSet<String> {
+        return prefs.getStringSet("favorite_games", emptySet())
+            ?.toMutableSet() ?: mutableSetOf()
+    }
+
+    private fun saveFavorites(favorites: Set<String>) {
+        prefs.edit()
+            .putStringSet("favorite_games", favorites.toSet())
+            .apply()
+    }
 
     private fun showGameLibrary() {
         content.removeAllViews()
-        content.setPadding(20, 20, 20, 20)
+        content.setPadding(20, 18, 20, 20)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -403,10 +339,38 @@ class MainActivity : Activity() {
         content.addView(scroll, matchWrap())
 
         addBackButton(page)
-        addSectionTitle(page, "MY GAME LIBRARY")
+
+        val title = TextView(this).apply {
+            text = "GAME LIBRARY"
+            textSize = 25f
+            setTextColor(white)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+        }
+        page.addView(title)
+
+        val subtitle = TextView(this).apply {
+            text = "YOUR INSTALLED APPLICATIONS"
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTextColor(muted)
+        }
+        page.addView(subtitle)
+
+        addSpace(page, 15)
+
+        val stats = TextView(this).apply {
+            text = "SCANNING APPLICATIONS..."
+            textSize = 13f
+            setTextColor(green)
+            setPadding(15, 14, 15, 14)
+            background = rounded(panel, 12)
+        }
+        page.addView(stats, matchWrap())
+
+        addSpace(page, 12)
 
         val search = EditText(this).apply {
-            hint = "Search installed apps..."
+            hint = "Search game or application..."
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 14f
@@ -414,14 +378,31 @@ class MainActivity : Activity() {
             setPadding(15, 12, 15, 12)
             background = rounded(panel, 12)
         }
-
         page.addView(search, matchWrap())
+
+        addSpace(page, 12)
+
+        var favoritesOnly = false
+
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val allButton = smallButton("ALL APPS")
+        val favoriteButton = smallButton("★ FAVORITES")
+        val refreshButton = smallButton("REFRESH")
+
+        filterRow.addView(allButton, LinearLayout.LayoutParams(0, -2, 1f))
+        filterRow.addView(favoriteButton, LinearLayout.LayoutParams(0, -2, 1f))
+        filterRow.addView(refreshButton, LinearLayout.LayoutParams(0, -2, 1f))
+
+        page.addView(filterRow)
         addSpace(page, 12)
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-
         page.addView(list, matchWrap())
 
         var allGames = loadInstalledGames()
@@ -429,83 +410,155 @@ class MainActivity : Activity() {
         fun render(query: String) {
             list.removeAllViews()
 
-            val filtered = allGames.filter {
-                it.label.contains(query, true) ||
-                    it.packageName.contains(query, true)
+            val favorites = getFavorites()
+
+            val filtered = allGames.filter { game ->
+                val matchesSearch =
+                    game.label.contains(query, true) ||
+                    game.packageName.contains(query, true)
+
+                val matchesFavorite =
+                    !favoritesOnly || favorites.contains(game.packageName)
+
+                matchesSearch && matchesFavorite
             }
+
+            stats.text =
+                "DETECTED: ${allGames.size} APPS    •    " +
+                "FAVORITES: ${favorites.size}"
 
             if (filtered.isEmpty()) {
                 val empty = TextView(this).apply {
-                    text = "No matching applications found."
-                    setTextColor(muted)
+                    text = if (favoritesOnly) {
+                        "No favorite apps yet.\nTap the star on a game to add it."
+                    } else {
+                        "No matching applications found."
+                    }
                     textSize = 13f
-                    setPadding(10, 20, 10, 20)
+                    setTextColor(muted)
+                    gravity = Gravity.CENTER
+                    setPadding(15, 30, 15, 30)
                 }
-
                 list.addView(empty)
                 return
             }
 
             filtered.forEach { game ->
-                val row = LinearLayout(this).apply {
+                val isFavorite = favorites.contains(game.packageName)
+
+                val card = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(14, 14, 14, 14)
-                    background = rounded(panel, 14)
+                    setPadding(12, 12, 12, 12)
+                    background = rounded(panel, 15)
+                    isClickable = true
+                    isFocusable = true
                 }
+
+                val icon = ImageView(this).apply {
+                    setImageDrawable(game.icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }
+
+                card.addView(
+                    icon,
+                    LinearLayout.LayoutParams(52, 52)
+                )
 
                 val info = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
+                    setPadding(12, 0, 5, 0)
                 }
 
                 val name = TextView(this).apply {
                     text = game.label
-                    textSize = 15f
+                    textSize = 14f
                     setTextColor(white)
                     typeface = Typeface.DEFAULT_BOLD
+                    maxLines = 1
                 }
 
                 val pkg = TextView(this).apply {
                     text = game.packageName
                     textSize = 9f
                     setTextColor(muted)
+                    maxLines = 1
                 }
 
                 info.addView(name)
                 info.addView(pkg)
 
-                row.addView(
+                card.addView(
                     info,
                     LinearLayout.LayoutParams(0, -2, 1f)
                 )
+
+                val star = TextView(this).apply {
+                    text = if (isFavorite) "★" else "☆"
+                    textSize = 25f
+                    gravity = Gravity.CENTER
+                    setTextColor(if (isFavorite) Color.YELLOW else muted)
+                    setPadding(8, 5, 8, 5)
+
+                    setOnClickListener {
+                        val updated = getFavorites()
+
+                        if (updated.contains(game.packageName)) {
+                            updated.remove(game.packageName)
+                            toast("Removed from favorites.")
+                        } else {
+                            updated.add(game.packageName)
+                            toast("Added to favorites.")
+                        }
+
+                        saveFavorites(updated)
+                        render(search.text.toString())
+                    }
+                }
+
+                card.addView(star)
 
                 val play = smallButton("PLAY")
                 play.setOnClickListener {
                     launchGame(game.packageName)
                 }
+                card.addView(play)
 
-                row.addView(play)
+                card.setOnClickListener {
+                    animateCard(card) {
+                        launchGame(game.packageName)
+                    }
+                }
 
                 val params = matchWrap()
                 params.bottomMargin = 9
-
-                list.addView(row, params)
+                list.addView(card, params)
             }
+        }
+
+        allButton.setOnClickListener {
+            favoritesOnly = false
+            render(search.text.toString())
+        }
+
+        favoriteButton.setOnClickListener {
+            favoritesOnly = true
+            render(search.text.toString())
+        }
+
+        refreshButton.setOnClickListener {
+            allGames = loadInstalledGames()
+            render(search.text.toString())
+            toast("Application list refreshed.")
         }
 
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(
-                s: CharSequence?,
-                start: Int,
-                count: Int,
-                after: Int
+                s: CharSequence?, start: Int, count: Int, after: Int
             ) {}
 
             override fun onTextChanged(
-                s: CharSequence?,
-                start: Int,
-                before: Int,
-                count: Int
+                s: CharSequence?, start: Int, before: Int, count: Int
             ) {
                 render(s?.toString().orEmpty())
             }
@@ -513,16 +566,23 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        val refresh = smallButton("REFRESH APP LIST")
-
-        refresh.setOnClickListener {
-            allGames = loadInstalledGames()
-            render(search.text.toString())
-            toast("App list refreshed.")
-        }
-
-        page.addView(refresh, matchWrap())
         render("")
+    }
+
+    private fun animateCard(card: View, action: () -> Unit) {
+        AnimatorSet().apply {
+            playTogether(
+                ObjectAnimator.ofFloat(card, "scaleX", 1f, 0.96f, 1f),
+                ObjectAnimator.ofFloat(card, "scaleY", 1f, 0.96f, 1f)
+            )
+            duration = 180
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    action()
+                }
+            })
+            start()
+        }
     }
 
     private fun loadInstalledGames(): List<GameItem> {
@@ -532,36 +592,34 @@ class MainActivity : Activity() {
             val intent = Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER)
 
-            val apps = packageManager.queryIntentActivities(
-                intent,
-                0
-            )
+            val apps = packageManager.queryIntentActivities(intent, 0)
 
             apps.forEach { item ->
                 val pkg = item.activityInfo.packageName
 
                 if (pkg != packageName) {
-                    result.add(
-                        GameItem(
-                            item.loadLabel(packageManager).toString(),
-                            pkg
+                    try {
+                        result.add(
+                            GameItem(
+                                item.loadLabel(packageManager).toString(),
+                                pkg,
+                                item.loadIcon(packageManager)
+                            )
                         )
-                    )
+                    } catch (_: Exception) {
+                    }
                 }
             }
         } catch (_: Exception) {
         }
 
         return result.distinctBy { it.packageName }
-            .sortedBy {
-                it.label.lowercase(Locale.getDefault())
-            }
+            .sortedBy { it.label.lowercase(Locale.getDefault()) }
     }
 
     private fun launchGame(pkg: String) {
         try {
-            val launchIntent =
-                packageManager.getLaunchIntentForPackage(pkg)
+            val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
 
             if (launchIntent != null) {
                 startActivity(launchIntent)
@@ -588,9 +646,7 @@ class MainActivity : Activity() {
                         startActivity(
                             Intent(
                                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                android.net.Uri.parse(
-                                    "package:$packageName"
-                                )
+                                android.net.Uri.parse("package:$packageName")
                             )
                         )
                     } catch (_: Exception) {
@@ -599,7 +655,6 @@ class MainActivity : Activity() {
                 }
                 .setNegativeButton("CANCEL", null)
                 .show()
-
             return
         }
 
@@ -610,7 +665,6 @@ class MainActivity : Activity() {
                     "com.xzerd.mobilador.FloatingPanelService"
                 )
             }
-
             startService(serviceIntent)
             toast("Floating HUD requested.")
         } catch (_: Exception) {
@@ -624,28 +678,20 @@ class MainActivity : Activity() {
         val runtime = Runtime.getRuntime()
 
         val usedMemory =
-            (runtime.totalMemory() - runtime.freeMemory()) /
-                (1024 * 1024)
+            (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
 
-        val maxMemory =
-            runtime.maxMemory() / (1024 * 1024)
+        val maxMemory = runtime.maxMemory() / (1024 * 1024)
 
         val battery = try {
             val intent = registerReceiver(
                 null,
-                android.content.IntentFilter(
-                    Intent.ACTION_BATTERY_CHANGED
-                )
+                android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)
             )
 
             val level = intent?.getIntExtra("level", -1) ?: -1
             val scale = intent?.getIntExtra("scale", 100) ?: 100
 
-            if (level >= 0 && scale > 0) {
-                level * 100 / scale
-            } else {
-                -1
-            }
+            if (level >= 0 && scale > 0) level * 100 / scale else -1
         } catch (_: Exception) {
             -1
         }
@@ -691,21 +737,14 @@ class MainActivity : Activity() {
 
     private fun showSensitivity() {
         val options = arrayOf("25", "50", "75", "100")
-
-        val current =
-            prefs.getString("sensitivity", "75") ?: "75"
-
+        val current = prefs.getString("sensitivity", "75") ?: "75"
         val selected = options.indexOf(current).coerceAtLeast(0)
 
         AlertDialog.Builder(this)
             .setTitle("SENSITIVITY PROFILE")
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 val value = options[which]
-
-                prefs.edit()
-                    .putString("sensitivity", value)
-                    .apply()
-
+                prefs.edit().putString("sensitivity", value).apply()
                 toast("Profile saved: $value")
                 dialog.dismiss()
             }
@@ -713,7 +752,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // ================= SOUND SETTINGS =================
+    // ================= SOUND =================
 
     private fun showSoundSettings() {
         val options = arrayOf("Sound ON", "Sound OFF")
@@ -745,19 +784,12 @@ class MainActivity : Activity() {
 
     private fun addBackButton(parent: LinearLayout) {
         val button = smallButton("← BACK TO DASHBOARD")
-
-        button.setOnClickListener {
-            showDashboard()
-        }
-
+        button.setOnClickListener { showDashboard() }
         parent.addView(button, matchWrap())
         addSpace(parent, 14)
     }
 
-    private fun addSectionTitle(
-        parent: LinearLayout,
-        title: String
-    ) {
+    private fun addSectionTitle(parent: LinearLayout, title: String) {
         val view = TextView(this).apply {
             text = title
             textSize = 19f
@@ -765,7 +797,6 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 8, 0, 15)
         }
-
         parent.addView(view)
     }
 
@@ -803,7 +834,6 @@ class MainActivity : Activity() {
 
         val params = matchWrap()
         params.bottomMargin = 11
-
         parent.addView(card, params)
     }
 
@@ -814,24 +844,18 @@ class MainActivity : Activity() {
             isAllCaps = false
             setTextColor(white)
             background = rounded(red, 12)
-            setPadding(12, 5, 12, 5)
+            setPadding(10, 5, 10, 5)
         }
     }
 
-    private fun rounded(
-        color: Int,
-        radius: Int
-    ): GradientDrawable {
+    private fun rounded(color: Int, radius: Int): GradientDrawable {
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = radius.toFloat()
         }
     }
 
-    private fun addSpace(
-        parent: LinearLayout,
-        height: Int
-    ) {
+    private fun addSpace(parent: LinearLayout, height: Int) {
         parent.addView(
             View(this),
             LinearLayout.LayoutParams(1, height)
@@ -846,11 +870,7 @@ class MainActivity : Activity() {
     }
 
     private fun toast(message: String) {
-        Toast.makeText(
-            this,
-            message,
-            Toast.LENGTH_SHORT
-        ).show()
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun openSystemSettings(intent: Intent) {
