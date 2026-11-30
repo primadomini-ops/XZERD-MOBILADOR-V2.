@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -20,9 +22,10 @@ import android.widget.*
 
 class MainActivity : Activity() {
 
-    private val bg = Color.rgb(9, 14, 27)
-    private val cardColor = Color.rgb(22, 31, 49)
-    private val cyan = Color.rgb(255, 35, 55)
+    private val bg = Color.rgb(7, 12, 25)
+    private val cardColor = Color.rgb(20, 30, 48)
+    private val cyan = Color.rgb(0, 210, 255)
+    private val red = Color.rgb(255, 45, 75)
     private val white = Color.WHITE
     private val muted = Color.LTGRAY
 
@@ -33,7 +36,10 @@ class MainActivity : Activity() {
     }
 
     private val games = mutableListOf<String>()
+
     private var sensitivity = 50
+    private var startupSoundEnabled = true
+    private var toneGenerator: ToneGenerator? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,13 +47,12 @@ class MainActivity : Activity() {
         loadSavedData()
         createInterface()
         showDashboard()
-
         showIntroAnimation()
     }
 
-    // ==============================
-    // REDMAGIC STYLE INTRO ANIMATION
-    // ==============================
+    // =====================================
+    // GAMING INTRO
+    // =====================================
 
     private fun showIntroAnimation() {
 
@@ -56,7 +61,7 @@ class MainActivity : Activity() {
         )
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(5, 5, 8))
+            setBackgroundColor(Color.rgb(4, 7, 15))
             alpha = 1f
             isClickable = true
             isFocusable = true
@@ -69,14 +74,14 @@ class MainActivity : Activity() {
 
         val logo = TextView(this).apply {
             text = "XZERD"
-            textSize = 46f
+            textSize = 48f
             typeface = Typeface.create(
                 "sans-serif-black",
                 Typeface.BOLD
             )
-            letterSpacing = 0.12f
+            letterSpacing = 0.16f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(white)
             alpha = 0f
             scaleX = 0.5f
             scaleY = 0.5f
@@ -84,9 +89,9 @@ class MainActivity : Activity() {
 
         val subtitle = TextView(this).apply {
             text = "MOBILADOR V2"
-            textSize = 18f
+            textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.18f
+            letterSpacing = 0.20f
             gravity = Gravity.CENTER
             setTextColor(cyan)
             alpha = 0f
@@ -94,15 +99,15 @@ class MainActivity : Activity() {
 
         val tagline = TextView(this).apply {
             text = "UNLEASH YOUR GAMING POWER"
-            textSize = 10f
+            textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
+            setTextColor(muted)
             alpha = 0f
         }
 
         val line = View(this).apply {
             background = GradientDrawable().apply {
-                setColor(cyan)
+                setColor(red)
                 cornerRadius = dp(5).toFloat()
             }
             scaleX = 0f
@@ -110,32 +115,23 @@ class MainActivity : Activity() {
 
         center.addView(
             logo,
-            LinearLayout.LayoutParams(
-                -1,
-                dp(75)
-            )
+            LinearLayout.LayoutParams(-1, dp(75))
         )
 
         center.addView(
             subtitle,
-            LinearLayout.LayoutParams(
-                -1,
-                dp(40)
-            )
+            LinearLayout.LayoutParams(-1, dp(40))
         )
 
         center.addView(
             tagline,
-            LinearLayout.LayoutParams(
-                -1,
-                dp(35)
-            )
+            LinearLayout.LayoutParams(-1, dp(35))
         )
 
         center.addView(
             line,
             LinearLayout.LayoutParams(
-                dp(200),
+                dp(210),
                 dp(3)
             ).apply {
                 gravity = Gravity.CENTER
@@ -153,9 +149,9 @@ class MainActivity : Activity() {
         )
 
         val loading = TextView(this).apply {
-            text = "INITIALIZING GAMING SYSTEM..."
-            textSize = 10f
-            letterSpacing = 0.12f
+            text = "SYSTEM INITIALIZING..."
+            textSize = 11f
+            letterSpacing = 0.15f
             gravity = Gravity.CENTER
             setTextColor(Color.GRAY)
         }
@@ -167,29 +163,78 @@ class MainActivity : Activity() {
                 dp(45),
                 Gravity.BOTTOM
             ).apply {
-                bottomMargin = dp(30)
+                bottomMargin = dp(25)
+            }
+        )
+
+        val soundButton = TextView(this).apply {
+            text = if (startupSoundEnabled) {
+                "SOUND: ON"
+            } else {
+                "SOUND: OFF"
+            }
+
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(cyan)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+
+            setOnClickListener {
+                startupSoundEnabled = !startupSoundEnabled
+
+                prefs.edit()
+                    .putBoolean(
+                        "startup_sound",
+                        startupSoundEnabled
+                    )
+                    .apply()
+
+                text = if (startupSoundEnabled) {
+                    "SOUND: ON"
+                } else {
+                    "SOUND: OFF"
+                }
+
+                if (startupSoundEnabled) {
+                    playStartupSound()
+                }
+            }
+        }
+
+        root.addView(
+            soundButton,
+            FrameLayout.LayoutParams(
+                dp(120),
+                dp(45),
+                Gravity.TOP or Gravity.END
+            ).apply {
+                topMargin = dp(12)
+                marginEnd = dp(12)
             }
         )
 
         container.addView(
             root,
-            FrameLayout.LayoutParams(
-                -1,
-                -1
-            )
+            FrameLayout.LayoutParams(-1, -1)
         )
+
+        if (startupSoundEnabled) {
+            root.postDelayed({
+                playStartupSound()
+            }, 250)
+        }
 
         logo.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(650)
+            .setDuration(700)
             .start()
 
         subtitle.animate()
             .alpha(1f)
             .setStartDelay(350)
-            .setDuration(550)
+            .setDuration(600)
             .start()
 
         tagline.animate()
@@ -201,27 +246,50 @@ class MainActivity : Activity() {
         line.animate()
             .scaleX(1f)
             .setStartDelay(700)
-            .setDuration(650)
+            .setDuration(700)
             .start()
 
         root.postDelayed({
 
             root.animate()
                 .alpha(0f)
-                .setDuration(400)
+                .setDuration(450)
                 .withEndAction {
                     container.removeView(root)
                 }
                 .start()
 
-        }, 2200)
+        }, 2800)
     }
 
-    // ==============================
-    // LOAD AND SAVE DATA
-    // ==============================
+    private fun playStartupSound() {
+
+        if (!startupSoundEnabled) return
+
+        try {
+            toneGenerator?.release()
+
+            toneGenerator = ToneGenerator(
+                AudioManager.STREAM_MUSIC,
+                70
+            )
+
+            toneGenerator?.startTone(
+                ToneGenerator.TONE_PROP_ACK,
+                250
+            )
+
+        } catch (_: Exception) {
+            toneGenerator = null
+        }
+    }
+
+    // =====================================
+    // LOAD AND SAVE
+    // =====================================
 
     private fun loadSavedData() {
+
         games.clear()
 
         games.addAll(
@@ -235,17 +303,26 @@ class MainActivity : Activity() {
             "sensitivity",
             50
         )
+
+        startupSoundEnabled = prefs.getBoolean(
+            "startup_sound",
+            true
+        )
     }
 
     private fun saveGames() {
+
         prefs.edit()
-            .putStringSet("saved_games", games.toSet())
+            .putStringSet(
+                "saved_games",
+                games.toSet()
+            )
             .apply()
     }
 
-    // ==============================
+    // =====================================
     // MAIN INTERFACE
-    // ==============================
+    // =====================================
 
     private fun createInterface() {
 
@@ -257,8 +334,13 @@ class MainActivity : Activity() {
         val sidebar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP
-            setPadding(10, 20, 10, 12)
-            setBackgroundColor(Color.rgb(10, 10, 15))
+            setPadding(
+                dp(10),
+                dp(20),
+                dp(10),
+                dp(12)
+            )
+            setBackgroundColor(Color.rgb(9, 13, 24))
         }
 
         val logo = TextView(this).apply {
@@ -267,7 +349,12 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(cyan)
-            setPadding(4, 10, 4, 25)
+            setPadding(
+                dp(4),
+                dp(10),
+                dp(4),
+                dp(25)
+            )
         }
 
         sidebar.addView(logo)
@@ -292,11 +379,18 @@ class MainActivity : Activity() {
             openFloatingPanel()
         }
 
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+        }
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 20, 18, 20)
+            setPadding(
+                dp(18),
+                dp(20),
+                dp(18),
+                dp(20)
+            )
         }
 
         scroll.addView(content)
@@ -330,8 +424,10 @@ class MainActivity : Activity() {
         val button = Button(this).apply {
             text = title
             textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(white)
             setBackgroundColor(Color.TRANSPARENT)
+
             setOnClickListener {
                 action()
             }
@@ -358,7 +454,7 @@ class MainActivity : Activity() {
             textSize = 25f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cyan)
-            setPadding(0, 0, 0, 8)
+            setPadding(0, 0, 0, dp(8))
         }
 
         content.addView(heading)
@@ -369,7 +465,7 @@ class MainActivity : Activity() {
                 text = subtitle
                 textSize = 13f
                 setTextColor(muted)
-                setPadding(0, 0, 0, 18)
+                setPadding(0, 0, 0, dp(18))
             }
 
             content.addView(detail)
@@ -383,8 +479,18 @@ class MainActivity : Activity() {
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(16, 14, 16, 14)
-            setBackgroundColor(cardColor)
+            setPadding(
+                dp(16),
+                dp(14),
+                dp(16),
+                dp(14)
+            )
+
+            background = GradientDrawable().apply {
+                setColor(cardColor)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(35, 55, 78))
+            }
         }
 
         val heading = TextView(this).apply {
@@ -398,7 +504,7 @@ class MainActivity : Activity() {
             text = description
             textSize = 13f
             setTextColor(muted)
-            setPadding(0, 8, 0, 0)
+            setPadding(0, dp(8), 0, 0)
         }
 
         box.addView(heading)
@@ -422,8 +528,14 @@ class MainActivity : Activity() {
         val button = Button(this).apply {
             text = title
             textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(white)
-            setBackgroundColor(Color.rgb(160, 20, 35))
+
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(150, 25, 48))
+                cornerRadius = dp(9).toFloat()
+            }
+
             setOnClickListener {
                 action()
             }
@@ -439,9 +551,9 @@ class MainActivity : Activity() {
         content.addView(button, params)
     }
 
-    // ==============================
+    // =====================================
     // DASHBOARD
-    // ==============================
+    // =====================================
 
     private fun showDashboard() {
 
@@ -494,9 +606,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // ==============================
+    // =====================================
     // GAME LIBRARY
-    // ==============================
+    // =====================================
 
     private fun showGames() {
 
@@ -536,7 +648,12 @@ class MainActivity : Activity() {
 
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(14, 12, 14, 12)
+                setPadding(
+                    dp(14),
+                    dp(12),
+                    dp(14),
+                    dp(12)
+                )
                 setBackgroundColor(cardColor)
             }
 
@@ -558,6 +675,7 @@ class MainActivity : Activity() {
 
             val remove = Button(this).apply {
                 text = "REMOVE FROM LIBRARY"
+
                 setOnClickListener {
                     games.remove(packageName)
                     saveGames()
@@ -645,9 +763,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // ==============================
+    // =====================================
     // CONTROL CENTER
-    // ==============================
+    // =====================================
 
     private fun showControls() {
 
@@ -681,14 +799,20 @@ class MainActivity : Activity() {
 
         addCard(
             "KEYBOARD",
-            if (keyboard) "Keyboard terdeteksi."
-            else "Keyboard belum terdeteksi."
+            if (keyboard) {
+                "Keyboard terdeteksi."
+            } else {
+                "Keyboard belum terdeteksi."
+            }
         )
 
         addCard(
             "MOUSE",
-            if (mouse) "Mouse terdeteksi."
-            else "Mouse belum terdeteksi."
+            if (mouse) {
+                "Mouse terdeteksi."
+            } else {
+                "Mouse belum terdeteksi."
+            }
         )
 
         addCard(
@@ -719,6 +843,7 @@ class MainActivity : Activity() {
                     fromUser: Boolean
                 ) {
                     sensitivity = progress
+
                     valueText.text =
                         "Sensitivitas profil: $sensitivity"
                 }
@@ -756,9 +881,9 @@ class MainActivity : Activity() {
         )
     }
 
-    // ==============================
+    // =====================================
     // GAMING BOOSTER
-    // ==============================
+    // =====================================
 
     private fun showBooster() {
 
@@ -814,9 +939,9 @@ class MainActivity : Activity() {
         )
     }
 
-    // ==============================
+    // =====================================
     // FLOATING HUD
-    // ==============================
+    // =====================================
 
     private fun openFloatingPanel() {
 
@@ -844,9 +969,9 @@ class MainActivity : Activity() {
 
         try {
 
-            val serviceIntent = Intent().setClassName(
+            val serviceIntent = Intent(
                 this,
-                "$packageName.FloatingPanelService"
+                FloatingPanelService::class.java
             )
 
             startService(serviceIntent)
@@ -858,9 +983,9 @@ class MainActivity : Activity() {
         }
     }
 
-    // ==============================
+    // =====================================
     // UTILITIES
-    // ==============================
+    // =====================================
 
     private fun toast(message: String) {
 
@@ -876,5 +1001,11 @@ class MainActivity : Activity() {
         return (
             value * resources.displayMetrics.density
         ).toInt()
+    }
+
+    override fun onDestroy() {
+        toneGenerator?.release()
+        toneGenerator = null
+        super.onDestroy()
     }
 }
