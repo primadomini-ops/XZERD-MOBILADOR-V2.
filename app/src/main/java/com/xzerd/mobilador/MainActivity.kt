@@ -3,15 +3,19 @@ package com.xzerd.mobilador
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
@@ -22,15 +26,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
-import android.os.Handler
-import android.os.Looper
-import android.content.Context
-import android.content.pm.PackageManager
-import android.text.Editable
-import android.text.TextWatcher
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -43,6 +43,7 @@ class MainActivity : Activity() {
 
     private lateinit var root: FrameLayout
     private lateinit var content: LinearLayout
+
     private val handler = Handler(Looper.getMainLooper())
 
     private var soundEnabled = true
@@ -55,20 +56,19 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        soundEnabled = prefs.getBoolean("intro_sound", true)
+
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
 
-        soundEnabled = prefs.getBoolean("intro_sound", true)
-
-        root = FrameLayout(this)
-        root.setBackgroundColor(bg)
+        root = FrameLayout(this).apply {
+            setBackgroundColor(bg)
+        }
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -76,18 +76,16 @@ class MainActivity : Activity() {
 
         root.addView(
             content,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+            FrameLayout.LayoutParams(-1, -1)
         )
 
         setContentView(root)
+
         showDashboard()
         showGamingIntro()
     }
 
-    // ================= GAMING INTRO =================
+    // ================= INTRO =================
 
     private fun showGamingIntro() {
         val overlay = LinearLayout(this).apply {
@@ -100,47 +98,61 @@ class MainActivity : Activity() {
         val logo = TextView(this).apply {
             text = "X"
             textSize = 100f
-            setTextColor(red)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             gravity = Gravity.CENTER
+            setTextColor(red)
+            typeface = Typeface.create(
+                "sans-serif-black",
+                Typeface.BOLD
+            )
         }
 
         val title = TextView(this).apply {
             text = "XZERD"
             textSize = 36f
+            gravity = Gravity.CENTER
             letterSpacing = 0.18f
             setTextColor(white)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            gravity = Gravity.CENTER
+            typeface = Typeface.create(
+                "sans-serif-black",
+                Typeface.BOLD
+            )
         }
 
         val subtitle = TextView(this).apply {
             text = "MOBILADOR V2"
             textSize = 15f
-            letterSpacing = 0.30f
-            setTextColor(red)
             gravity = Gravity.CENTER
+            letterSpacing = 0.25f
+            setTextColor(red)
         }
 
         val status = TextView(this).apply {
             text = "SYSTEM INITIALIZING..."
             textSize = 12f
-            letterSpacing = 0.12f
-            setTextColor(muted)
             gravity = Gravity.CENTER
+            setTextColor(muted)
         }
 
         val soundButton = TextView(this).apply {
             text = if (soundEnabled) "♫ SOUND ON" else "♫ SOUND OFF"
             textSize = 11f
-            setTextColor(white)
             gravity = Gravity.CENTER
+            setTextColor(white)
             setPadding(25, 15, 25, 15)
             background = rounded(Color.rgb(35, 35, 48), 30)
+
             setOnClickListener {
                 soundEnabled = !soundEnabled
-                prefs.edit().putBoolean("intro_sound", soundEnabled).apply()
-                text = if (soundEnabled) "♫ SOUND ON" else "♫ SOUND OFF"
+                prefs.edit()
+                    .putBoolean("intro_sound", soundEnabled)
+                    .apply()
+
+                text = if (soundEnabled) {
+                    "♫ SOUND ON"
+                } else {
+                    "♫ SOUND OFF"
+                }
+
                 if (soundEnabled) playStartupTone()
             }
         }
@@ -149,7 +161,7 @@ class MainActivity : Activity() {
             background = rounded(red, 10)
         }
 
-        val loadingTrack = FrameLayout(this).apply {
+        val track = FrameLayout(this).apply {
             background = rounded(Color.rgb(45, 45, 55), 10)
             addView(
                 loading,
@@ -160,51 +172,56 @@ class MainActivity : Activity() {
         overlay.addView(logo)
         overlay.addView(title)
         overlay.addView(subtitle)
-
-        val gap = View(this)
-        overlay.addView(gap, LinearLayout.LayoutParams(1, 28))
-
+        addSpace(overlay, 28)
         overlay.addView(status)
 
         val trackParams = LinearLayout.LayoutParams(220, 7)
         trackParams.topMargin = 22
         trackParams.bottomMargin = 25
-        overlay.addView(loadingTrack, trackParams)
+        overlay.addView(track, trackParams)
 
         overlay.addView(soundButton)
 
         root.addView(
             overlay,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+            FrameLayout.LayoutParams(-1, -1)
         )
 
-        val fadeIn = ObjectAnimator.ofFloat(overlay, "alpha", 0f, 1f)
-        val scaleX = ObjectAnimator.ofFloat(logo, "scaleX", 0.55f, 1f)
-        val scaleY = ObjectAnimator.ofFloat(logo, "scaleY", 0.55f, 1f)
-        val pulse = ObjectAnimator.ofFloat(logo, "alpha", 0.55f, 1f)
+        val fade = ObjectAnimator.ofFloat(
+            overlay, "alpha", 0f, 1f
+        )
+
+        val scaleX = ObjectAnimator.ofFloat(
+            logo, "scaleX", 0.5f, 1f
+        )
+
+        val scaleY = ObjectAnimator.ofFloat(
+            logo, "scaleY", 0.5f, 1f
+        )
 
         AnimatorSet().apply {
-            playTogether(fadeIn, scaleX, scaleY, pulse)
-            duration = 1100
+            playTogether(fade, scaleX, scaleY)
+            duration = 1000
             interpolator = AccelerateDecelerateInterpolator()
             start()
         }
 
-        val progress = ValueAnimator.ofInt(0, 220)
-        progress.duration = 2100
-        progress.addUpdateListener {
-            val width = it.animatedValue as Int
-            val params = loading.layoutParams
-            params.width = width
-            loading.layoutParams = params
+        ValueAnimator.ofInt(0, 220).apply {
+            duration = 2200
+
+            addUpdateListener {
+                val params = loading.layoutParams
+                params.width = it.animatedValue as Int
+                loading.layoutParams = params
+            }
+
+            start()
         }
-        progress.start()
 
         if (soundEnabled) {
-            handler.postDelayed({ playStartupTone() }, 350)
+            handler.postDelayed({
+                playStartupTone()
+            }, 400)
         }
 
         handler.postDelayed({
@@ -213,15 +230,19 @@ class MainActivity : Activity() {
         }, 2200)
 
         handler.postDelayed({
-            val fadeOut = ObjectAnimator.ofFloat(overlay, "alpha", 1f, 0f)
-            fadeOut.duration = 550
-            fadeOut.addListener(object :
-                android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    root.removeView(overlay)
-                }
-            })
-            fadeOut.start()
+            ObjectAnimator.ofFloat(
+                overlay, "alpha", 1f, 0f
+            ).apply {
+                duration = 550
+
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        root.removeView(overlay)
+                    }
+                })
+
+                start()
+            }
         }, 3000)
     }
 
@@ -230,10 +251,16 @@ class MainActivity : Activity() {
 
         try {
             tone?.release()
-            tone = ToneGenerator(AudioManager.STREAM_MUSIC, 65)
-            tone?.startTone(ToneGenerator.TONE_PROP_ACK, 180)
+            tone = ToneGenerator(
+                AudioManager.STREAM_MUSIC,
+                65
+            )
+            tone?.startTone(
+                ToneGenerator.TONE_PROP_ACK,
+                180
+            )
         } catch (_: Exception) {
-            // Audio tidak tersedia; aplikasi tetap berjalan.
+            // Audio tidak tersedia.
         }
     }
 
@@ -249,22 +276,22 @@ class MainActivity : Activity() {
         }
 
         scroll.addView(page)
-        content.addView(
-            scroll,
-            LinearLayout.LayoutParams(-1, -1)
-        )
+        content.addView(scroll, matchWrap())
 
         val header = TextView(this).apply {
             text = "XZERD"
             textSize = 34f
             setTextColor(red)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            typeface = Typeface.create(
+                "sans-serif-black",
+                Typeface.BOLD
+            )
             letterSpacing = 0.15f
         }
         page.addView(header)
 
         val subtitle = TextView(this).apply {
-            text = "MOBILADOR V2  •  GAMING CONTROL CENTER"
+            text = "MOBILADOR V2 • GAMING CONTROL CENTER"
             textSize = 11f
             setTextColor(muted)
             letterSpacing = 0.08f
@@ -273,8 +300,8 @@ class MainActivity : Activity() {
 
         addSpace(page, 22)
 
-        val statusCard = TextView(this).apply {
-            text = "●  SYSTEM READY\n\n" +
+        val status = TextView(this).apply {
+            text = "● SYSTEM READY\n\n" +
                 "DEVICE: ${android.os.Build.MODEL}\n" +
                 "ANDROID: ${android.os.Build.VERSION.RELEASE}\n" +
                 "STATUS: XZERD ONLINE"
@@ -283,47 +310,76 @@ class MainActivity : Activity() {
             setPadding(18, 18, 18, 18)
             background = rounded(panel, 18)
         }
-        page.addView(statusCard, matchWrap())
+
+        page.addView(status, matchWrap())
 
         addSpace(page, 20)
         addSectionTitle(page, "GAMING CENTER")
 
-        addMenuButton(page, "MY GAME LIBRARY", "Find and launch installed games") {
+        addMenuButton(
+            page,
+            "MY GAME LIBRARY",
+            "Find and launch installed applications"
+        ) {
             showGameLibrary()
         }
 
-        addMenuButton(page, "KEYMAPPER EDITOR", "Create and arrange visual controls") {
+        addMenuButton(
+            page,
+            "KEYMAPPER EDITOR",
+            "Create and arrange visual controls"
+        ) {
             try {
-                startActivity(Intent(this, KeymapperActivity::class.java))
+                startActivity(
+                    Intent(this, KeymapperActivity::class.java)
+                )
             } catch (_: Exception) {
                 toast("Keymapper belum tersedia.")
             }
         }
 
-        addMenuButton(page, "FLOATING GAMING HUD", "Open the floating control panel") {
+        addMenuButton(
+            page,
+            "FLOATING GAMING HUD",
+            "Open floating control panel"
+        ) {
             openFloatingPanel()
         }
 
-        addMenuButton(page, "PERFORMANCE CENTER", "Device information and system settings") {
+        addMenuButton(
+            page,
+            "PERFORMANCE CENTER",
+            "Device information and system settings"
+        ) {
             showPerformance()
         }
 
-        addMenuButton(page, "SENSITIVITY PROFILE", "Save your preferred sensitivity profile") {
+        addMenuButton(
+            page,
+            "SENSITIVITY PROFILE",
+            "Save your preferred profile"
+        ) {
             showSensitivity()
         }
 
-        addMenuButton(page, "INTRO SOUND SETTINGS", "Enable or mute startup sound") {
+        addMenuButton(
+            page,
+            "INTRO SOUND SETTINGS",
+            "Enable or mute startup sound"
+        ) {
             showSoundSettings()
         }
 
         addSpace(page, 18)
+
         val footer = TextView(this).apply {
-            text = "XZERD MOBILADOR V2  •  BUILT FOR GAMERS"
+            text = "XZERD MOBILADOR V2 • BUILT FOR GAMERS"
             textSize = 10f
             setTextColor(muted)
             gravity = Gravity.CENTER
             setPadding(5, 18, 5, 18)
         }
+
         page.addView(footer)
     }
 
@@ -354,16 +410,18 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setPadding(15, 12, 15, 12)
             background = rounded(panel, 12)
         }
+
         page.addView(search, matchWrap())
         addSpace(page, 12)
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+
         page.addView(list, matchWrap())
 
         var allGames = loadInstalledGames()
@@ -383,6 +441,7 @@ class MainActivity : Activity() {
                     textSize = 13f
                     setPadding(10, 20, 10, 20)
                 }
+
                 list.addView(empty)
                 return
             }
@@ -424,23 +483,38 @@ class MainActivity : Activity() {
                 play.setOnClickListener {
                     launchGame(game.packageName)
                 }
+
                 row.addView(play)
 
                 val params = matchWrap()
                 params.bottomMargin = 9
+
                 list.addView(row, params)
             }
         }
 
         search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            override fun beforeTextChanged(
+                s: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
+            ) {
                 render(s?.toString().orEmpty())
             }
+
             override fun afterTextChanged(s: Editable?) {}
         })
 
         val refresh = smallButton("REFRESH APP LIST")
+
         refresh.setOnClickListener {
             allGames = loadInstalledGames()
             render(search.text.toString())
@@ -455,28 +529,40 @@ class MainActivity : Activity() {
         val result = mutableListOf<GameItem>()
 
         try {
-            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val apps = packageManager.queryIntentActivities(intent, 0)
+            val intent = Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+
+            val apps = packageManager.queryIntentActivities(
+                intent,
+                0
+            )
 
             apps.forEach { item ->
-                val packageName = item.activityInfo.packageName
-                if (packageName != packageNameOfThisApp()) {
-                    val label = item.loadLabel(packageManager).toString()
-                    result.add(GameItem(label, packageName))
+                val pkg = item.activityInfo.packageName
+
+                if (pkg != packageName) {
+                    result.add(
+                        GameItem(
+                            item.loadLabel(packageManager).toString(),
+                            pkg
+                        )
+                    )
                 }
             }
         } catch (_: Exception) {
         }
 
         return result.distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase(Locale.getDefault()) }
+            .sortedBy {
+                it.label.lowercase(Locale.getDefault())
+            }
     }
 
-    private fun packageNameOfThisApp(): String = packageName
-
-    private fun launchGame(packageName: String) {
+    private fun launchGame(pkg: String) {
         try {
-            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            val launchIntent =
+                packageManager.getLaunchIntentForPackage(pkg)
+
             if (launchIntent != null) {
                 startActivity(launchIntent)
             } else {
@@ -502,15 +588,18 @@ class MainActivity : Activity() {
                         startActivity(
                             Intent(
                                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                android.net.Uri.parse("package:$packageName")
+                                android.net.Uri.parse(
+                                    "package:$packageName"
+                                )
                             )
                         )
                     } catch (_: Exception) {
-                        toast("Tidak dapat membuka pengaturan izin.")
+                        toast("Pengaturan izin tidak tersedia.")
                     }
                 }
                 .setNegativeButton("CANCEL", null)
                 .show()
+
             return
         }
 
@@ -521,6 +610,7 @@ class MainActivity : Activity() {
                     "com.xzerd.mobilador.FloatingPanelService"
                 )
             }
+
             startService(serviceIntent)
             toast("Floating HUD requested.")
         } catch (_: Exception) {
@@ -532,20 +622,30 @@ class MainActivity : Activity() {
 
     private fun showPerformance() {
         val runtime = Runtime.getRuntime()
+
         val usedMemory =
-            (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
-        val maxMemory = runtime.maxMemory() / (1024 * 1024)
+            (runtime.totalMemory() - runtime.freeMemory()) /
+                (1024 * 1024)
+
+        val maxMemory =
+            runtime.maxMemory() / (1024 * 1024)
 
         val battery = try {
             val intent = registerReceiver(
                 null,
                 android.content.IntentFilter(
-                    android.content.Intent.ACTION_BATTERY_CHANGED
+                    Intent.ACTION_BATTERY_CHANGED
                 )
             )
+
             val level = intent?.getIntExtra("level", -1) ?: -1
             val scale = intent?.getIntExtra("scale", 100) ?: 100
-            if (level >= 0 && scale > 0) level * 100 / scale else -1
+
+            if (level >= 0 && scale > 0) {
+                level * 100 / scale
+            } else {
+                -1
+            }
         } catch (_: Exception) {
             -1
         }
@@ -559,8 +659,8 @@ class MainActivity : Activity() {
             SDK: ${android.os.Build.VERSION.SDK_INT}
 
             APP MEMORY
-            Used: ${usedMemory} MB
-            Maximum: ${maxMemory} MB
+            Used: $usedMemory MB
+            Maximum: $maxMemory MB
 
             BATTERY
             Level: ${if (battery >= 0) "$battery%" else "Unavailable"}
@@ -574,10 +674,14 @@ class MainActivity : Activity() {
             .setTitle("PERFORMANCE CENTER")
             .setMessage(info)
             .setPositiveButton("BATTERY SETTINGS") { _, _ ->
-                openSystemSettings(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+                openSystemSettings(
+                    Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                )
             }
             .setNeutralButton("DISPLAY SETTINGS") { _, _ ->
-                openSystemSettings(Intent(Settings.ACTION_DISPLAY_SETTINGS))
+                openSystemSettings(
+                    Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                )
             }
             .setNegativeButton("CLOSE", null)
             .show()
@@ -587,14 +691,21 @@ class MainActivity : Activity() {
 
     private fun showSensitivity() {
         val options = arrayOf("25", "50", "75", "100")
-        val current = prefs.getString("sensitivity", "75") ?: "75"
+
+        val current =
+            prefs.getString("sensitivity", "75") ?: "75"
+
         val selected = options.indexOf(current).coerceAtLeast(0)
 
         AlertDialog.Builder(this)
             .setTitle("SENSITIVITY PROFILE")
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 val value = options[which]
-                prefs.edit().putString("sensitivity", value).apply()
+
+                prefs.edit()
+                    .putString("sensitivity", value)
+                    .apply()
+
                 toast("Profile saved: $value")
                 dialog.dismiss()
             }
@@ -612,7 +723,10 @@ class MainActivity : Activity() {
             .setTitle("INTRO SOUND")
             .setSingleChoiceItems(options, selected) { dialog, which ->
                 soundEnabled = which == 0
-                prefs.edit().putBoolean("intro_sound", soundEnabled).apply()
+
+                prefs.edit()
+                    .putBoolean("intro_sound", soundEnabled)
+                    .apply()
 
                 if (soundEnabled) {
                     playStartupTone()
@@ -631,12 +745,19 @@ class MainActivity : Activity() {
 
     private fun addBackButton(parent: LinearLayout) {
         val button = smallButton("← BACK TO DASHBOARD")
-        button.setOnClickListener { showDashboard() }
+
+        button.setOnClickListener {
+            showDashboard()
+        }
+
         parent.addView(button, matchWrap())
         addSpace(parent, 14)
     }
 
-    private fun addSectionTitle(parent: LinearLayout, title: String) {
+    private fun addSectionTitle(
+        parent: LinearLayout,
+        title: String
+    ) {
         val view = TextView(this).apply {
             text = title
             textSize = 19f
@@ -644,6 +765,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 8, 0, 15)
         }
+
         parent.addView(view)
     }
 
@@ -681,6 +803,7 @@ class MainActivity : Activity() {
 
         val params = matchWrap()
         params.bottomMargin = 11
+
         parent.addView(card, params)
     }
 
@@ -695,14 +818,20 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun rounded(color: Int, radius: Int): GradientDrawable {
+    private fun rounded(
+        color: Int,
+        radius: Int
+    ): GradientDrawable {
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = radius.toFloat()
         }
     }
 
-    private fun addSpace(parent: LinearLayout, height: Int) {
+    private fun addSpace(
+        parent: LinearLayout,
+        height: Int
+    ) {
         parent.addView(
             View(this),
             LinearLayout.LayoutParams(1, height)
@@ -717,7 +846,11 @@ class MainActivity : Activity() {
     }
 
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun openSystemSettings(intent: Intent) {
@@ -730,11 +863,13 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+
         try {
             tone?.release()
             tone = null
         } catch (_: Exception) {
         }
+
         super.onDestroy()
     }
 }
