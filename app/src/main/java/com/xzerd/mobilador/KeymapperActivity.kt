@@ -9,11 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
-import android.widget.Button
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,16 +25,24 @@ class KeymapperActivity : Activity() {
     }
 
     private data class Control(
-        val label: String,
+        val id: Int,
+        var label: String,
         var x: Int,
-        var y: Int
+        var y: Int,
+        var size: Int,
+        var color: Int
     )
 
-    private val red = Color.rgb(255, 30, 50)
+    private val bg = Color.rgb(7, 11, 22)
+    private val cyan = Color.rgb(0, 220, 255)
     private val white = Color.WHITE
+
+    private var nextId = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         createEditor()
     }
 
@@ -46,51 +50,62 @@ class KeymapperActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            setBackgroundColor(Color.rgb(8, 8, 13))
+            setBackgroundColor(bg)
         }
 
         val title = TextView(this).apply {
-            text = "XZERD KEYMAPPER"
-            textSize = 23f
-            typeface = Typeface.DEFAULT_BOLD
+            text = "XZERD KEYMAPPER PRO"
+            textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(red)
+            setTextColor(cyan)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(4, 8, 4, 8)
         }
 
         root.addView(title)
 
         status = TextView(this).apply {
-            text = "Geser tombol untuk mengatur posisi"
-            textSize = 12f
+            text = "CONTROL EDITOR • READY"
+            textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(white)
+            setTextColor(Color.LTGRAY)
+            setPadding(4, 4, 4, 10)
         }
 
         root.addView(status)
 
         canvas = FrameLayout(this).apply {
-            background = rounded(Color.rgb(24, 24, 32))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(18, 27, 43))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), cyan)
+            }
             clipChildren = true
         }
 
         root.addView(
             canvas,
-            LinearLayout.LayoutParams( -1, 0, 1f)
+            LinearLayout.LayoutParams(-1, 0, 1f)
         )
 
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
 
         addMenuButton(menu, "ADD") { addControl() }
         addMenuButton(menu, "SAVE") { saveLayout() }
-        addMenuButton(menu, "LOAD") { loadLayout(); renderControls() }
-        addMenuButton(menu, "RESET") { resetLayout() }
+        addMenuButton(menu, "LOAD") {
+            loadLayout()
+            renderControls()
+        }
+        addMenuButton(menu, "RESET") { confirmReset() }
 
         root.addView(menu)
 
         val back = Button(this).apply {
             text = "BACK TO XZERD"
+            isAllCaps = false
             setOnClickListener { finish() }
         }
 
@@ -100,8 +115,11 @@ class KeymapperActivity : Activity() {
 
         canvas.post {
             loadLayout()
-            if (controls.isEmpty()) resetLayout()
-            else renderControls()
+            if (controls.isEmpty()) {
+                resetLayout()
+            } else {
+                renderControls()
+            }
         }
     }
 
@@ -113,7 +131,12 @@ class KeymapperActivity : Activity() {
         val button = Button(this).apply {
             text = label
             textSize = 10f
+            isAllCaps = false
             setTextColor(white)
+            background = createBackground(
+                Color.rgb(24, 48, 68),
+                cyan
+            )
             setOnClickListener { action() }
         }
 
@@ -130,7 +153,7 @@ class KeymapperActivity : Activity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle("ADD BUTTON")
+            .setTitle("ADD CONTROL")
             .setView(input)
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("ADD") { _, _ ->
@@ -140,10 +163,31 @@ class KeymapperActivity : Activity() {
 
                 if (name.isNotEmpty()) {
                     controls.add(
-                        Control(name, dp(20), dp(20))
+                        Control(
+                            nextId++,
+                            name,
+                            dp(20),
+                            dp(20),
+                            65,
+                            Color.rgb(20, 105, 145)
+                        )
                     )
                     renderControls()
+                    status.text = "$name ADDED"
+                } else {
+                    status.text = "Nama tombol tidak boleh kosong"
                 }
+            }
+            .show()
+    }
+
+    private fun confirmReset() {
+        AlertDialog.Builder(this)
+            .setTitle("RESET LAYOUT")
+            .setMessage("Pulihkan posisi tombol awal?")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("RESET") { _, _ ->
+                resetLayout()
             }
             .show()
     }
@@ -151,39 +195,60 @@ class KeymapperActivity : Activity() {
     private fun resetLayout() {
         controls.clear()
 
-        controls.add(Control("W", dp(70), dp(40)))
-        controls.add(Control("A", dp(10), dp(100)))
-        controls.add(Control("S", dp(70), dp(100)))
-        controls.add(Control("D", dp(130), dp(100)))
-        controls.add(Control("SPACE", dp(70), dp(170)))
-        controls.add(Control("E", dp(220), dp(50)))
-        controls.add(Control("R", dp(220), dp(110)))
-        controls.add(Control("LMB", dp(300), dp(60)))
-        controls.add(Control("RMB", dp(300), dp(130)))
+        val defaults = listOf(
+            Triple("W", 70, 40),
+            Triple("A", 10, 100),
+            Triple("S", 70, 100),
+            Triple("D", 130, 100),
+            Triple("SPACE", 70, 170),
+            Triple("E", 220, 50),
+            Triple("R", 220, 110),
+            Triple("LMB", 300, 60),
+            Triple("RMB", 300, 130)
+        )
+
+        defaults.forEach {
+            controls.add(
+                Control(
+                    nextId++,
+                    it.first,
+                    dp(it.second),
+                    dp(it.third),
+                    65,
+                    Color.rgb(20, 105, 145)
+                )
+            )
+        }
 
         renderControls()
-        status.text = "Layout awal dipulihkan"
+        status.text = "DEFAULT LAYOUT RESTORED"
     }
 
     private fun renderControls() {
         canvas.removeAllViews()
 
         controls.forEach { control ->
-            val button = Button(this).apply {
+            val button = TextView(this).apply {
                 text = control.label
                 textSize = 11f
+                gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(white)
-                background = rounded(Color.rgb(160, 20, 40))
+                background = createBackground(
+                    control.color,
+                    cyan
+                )
             }
 
-            val params = FrameLayout.LayoutParams(
-                dp(65),
-                dp(50)
-            )
+            val buttonSize = dp(control.size)
 
-            params.leftMargin = control.x
-            params.topMargin = control.y
+            val params = FrameLayout.LayoutParams(
+                buttonSize,
+                dp(48)
+            ).apply {
+                leftMargin = control.x
+                topMargin = control.y
+            }
 
             canvas.addView(button, params)
 
@@ -223,11 +288,12 @@ class KeymapperActivity : Activity() {
                         updated.leftMargin = control.x
                         updated.topMargin = control.y
                         view.layoutParams = updated
+
                         true
                     }
 
                     MotionEvent.ACTION_UP -> {
-                        status.text = "Posisi ${control.label} diperbarui"
+                        status.text = "${control.label} POSITION UPDATED"
                         true
                     }
 
@@ -236,18 +302,108 @@ class KeymapperActivity : Activity() {
             }
 
             button.setOnLongClickListener {
-                AlertDialog.Builder(this)
-                    .setTitle("HAPUS TOMBOL")
-                    .setMessage("Hapus ${control.label}?")
-                    .setNegativeButton("BATAL", null)
-                    .setPositiveButton("HAPUS") { _, _ ->
-                        controls.remove(control)
-                        renderControls()
-                    }
-                    .show()
+                showControlOptions(control)
                 true
             }
         }
+    }
+
+    private fun showControlOptions(control: Control) {
+        val options = arrayOf(
+            "EDIT NAME",
+            "CHANGE SIZE",
+            "CHANGE COLOR",
+            "DELETE"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("CONTROL: ${control.label}")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> editName(control)
+                    1 -> changeSize(control)
+                    2 -> changeColor(control)
+                    3 -> deleteControl(control)
+                }
+            }
+            .show()
+    }
+
+    private fun editName(control: Control) {
+        val input = EditText(this).apply {
+            setText(control.label)
+            setSingleLine()
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("EDIT CONTROL")
+            .setView(input)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE") { _, _ ->
+                val name = input.text.toString()
+                    .trim()
+                    .uppercase()
+
+                if (name.isNotEmpty()) {
+                    control.label = name
+                    renderControls()
+                    status.text = "CONTROL UPDATED"
+                }
+            }
+            .show()
+    }
+
+    private fun changeSize(control: Control) {
+        val sizes = arrayOf(
+            "SMALL",
+            "MEDIUM",
+            "LARGE"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("BUTTON SIZE")
+            .setItems(sizes) { _, which ->
+                control.size = when (which) {
+                    0 -> 50
+                    1 -> 65
+                    else -> 80
+                }
+
+                renderControls()
+                status.text = "BUTTON SIZE UPDATED"
+            }
+            .show()
+    }
+
+    private fun changeColor(control: Control) {
+        val colors = intArrayOf(
+            Color.rgb(20, 105, 145),
+            Color.rgb(170, 25, 45),
+            Color.rgb(35, 130, 75),
+            Color.rgb(100, 60, 160)
+        )
+
+        val names = arrayOf(
+            "CYAN",
+            "RED",
+            "GREEN",
+            "PURPLE"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("BUTTON COLOR")
+            .setItems(names) { _, which ->
+                control.color = colors[which]
+                renderControls()
+                status.text = "BUTTON COLOR UPDATED"
+            }
+            .show()
+    }
+
+    private fun deleteControl(control: Control) {
+        controls.remove(control)
+        renderControls()
+        status.text = "${control.label} DELETED"
     }
 
     private fun saveLayout() {
@@ -256,26 +412,32 @@ class KeymapperActivity : Activity() {
 
             controls.forEach {
                 val item = JSONObject()
+                item.put("id", it.id)
                 item.put("label", it.label)
                 item.put("x", it.x)
                 item.put("y", it.y)
+                item.put("size", it.size)
+                item.put("color", it.color)
                 array.put(item)
             }
 
             prefs.edit()
                 .putString("layout", array.toString())
+                .putInt("next_id", nextId)
                 .apply()
 
-            status.text = "Layout berhasil disimpan"
+            status.text = "LAYOUT SAVED SUCCESSFULLY"
+
         } catch (_: Exception) {
-            status.text = "Gagal menyimpan layout"
+            status.text = "SAVE FAILED"
         }
     }
 
     private fun loadLayout() {
         controls.clear()
 
-        val saved = prefs.getString("layout", null) ?: return
+        val saved = prefs.getString("layout", null)
+            ?: return
 
         try {
             val array = JSONArray(saved)
@@ -285,25 +447,46 @@ class KeymapperActivity : Activity() {
 
                 controls.add(
                     Control(
+                        item.optInt("id", i + 1),
                         item.getString("label"),
                         item.getInt("x"),
-                        item.getInt("y")
+                        item.getInt("y"),
+                        item.optInt("size", 65),
+                        item.optInt(
+                            "color",
+                            Color.rgb(20, 105, 145)
+                        )
                     )
                 )
             }
+
+            nextId = prefs.getInt(
+                "next_id",
+                controls.size + 1
+            )
+
+            status.text = "LAYOUT LOADED"
+
         } catch (_: Exception) {
             controls.clear()
+            status.text = "LAYOUT DATA INVALID"
         }
     }
 
-    private fun rounded(color: Int): GradientDrawable {
+    private fun createBackground(
+        color: Int,
+        borderColor: Int
+    ): GradientDrawable {
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), borderColor)
         }
     }
 
     private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
+        return (
+            value * resources.displayMetrics.density
+        ).toInt()
     }
 }
