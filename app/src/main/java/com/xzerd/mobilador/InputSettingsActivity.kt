@@ -4,10 +4,10 @@ package com.xzerd.mobilador
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.InputDevice
-import android.view.MotionEvent
 import android.view.Gravity
+import android.view.InputDevice
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -19,9 +19,8 @@ class InputSettingsActivity : Activity() {
     private val panel = Color.rgb(24, 24, 34)
     private val red = Color.rgb(255, 45, 65)
     private val white = Color.WHITE
-    private val muted = Color.rgb(160, 160, 175)
 
-    private lateinit var list: LinearLayout
+    private lateinit var deviceList: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,60 +42,84 @@ class InputSettingsActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(5, 12, 5, 12)
         }
+
         root.addView(title)
 
         val scroll = ScrollView(this)
-        list = LinearLayout(this).apply {
+
+        deviceList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        scroll.addView(deviceList)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(-1, 0, 1f)
+        )
 
         val refresh = Button(this).apply {
             text = "REFRESH DEVICES"
-            setOnClickListener { scanDevices() }
+            setOnClickListener {
+                scanDevices()
+            }
         }
+
         root.addView(refresh)
 
         val back = Button(this).apply {
             text = "BACK TO XZERD"
-            setOnClickListener { finish() }
+            setOnClickListener {
+                finish()
+            }
         }
+
         root.addView(back)
 
         setContentView(root)
+
         scanDevices()
     }
 
     private fun scanDevices() {
-        list.removeAllViews()
+        deviceList.removeAllViews()
 
-        val ids = InputDevice.getDeviceIds()
+        val ids: IntArray = InputDevice.getDeviceIds()
+        val devices = ArrayList<InputDevice>()
+
+        for (id in ids) {
+            val device = InputDevice.getDevice(id)
+
+            if (device != null) {
+                devices.add(device)
+            }
+        }
+
         var keyboardCount = 0
         var mouseCount = 0
         var otherCount = 0
 
-        val devices = ids.mapNotNull {
-            InputDevice.getDevice(it)
-        }
+        for (device in devices) {
 
-        devices.forEach { device ->
-            val isKeyboard =
-                device.sources and InputDevice.SOURCE_KEYBOARD ==
-                    InputDevice.SOURCE_KEYBOARD
+            val keyboard =
+                (device.sources and InputDevice.SOURCE_KEYBOARD) ==
+                InputDevice.SOURCE_KEYBOARD
 
-            val isMouse =
-                device.sources and InputDevice.SOURCE_MOUSE ==
-                    InputDevice.SOURCE_MOUSE
+            val mouse =
+                (device.sources and InputDevice.SOURCE_MOUSE) ==
+                InputDevice.SOURCE_MOUSE
 
-            if (isKeyboard) keyboardCount++
-            if (isMouse) mouseCount++
-            if (!isKeyboard && !isMouse) otherCount++
+            if (keyboard) keyboardCount++
+            if (mouse) mouseCount++
+
+            if (!keyboard && !mouse) {
+                otherCount++
+            }
 
             val type = when {
-                isKeyboard && isMouse -> "KEYBOARD + MOUSE"
-                isKeyboard -> "KEYBOARD"
-                isMouse -> "MOUSE"
+                keyboard && mouse -> "KEYBOARD + MOUSE"
+                keyboard -> "KEYBOARD"
+                mouse -> "MOUSE"
                 else -> "OTHER INPUT DEVICE"
             }
 
@@ -122,24 +145,12 @@ class InputSettingsActivity : Activity() {
             Other devices: $otherCount
             Total devices: ${devices.size}
 
-            Note:
-            Detection depends on whether Android recognizes
-            the connected device. A USB hub alone does not
-            guarantee that every device will be supported.
+            Detection depends on Android recognition.
         """.trimIndent()
 
-        list.addView(
-            TextView(this).apply {
-                text = summary
-                textSize = 13f
-                setTextColor(white)
-                setPadding(16, 16, 16, 16)
-                background = rounded(panel)
-            },
-            matchWrap()
-        )
+        addInfoCard(summary)
 
-        if (devices.isEmpty()) {
+        if (devices.size == 0) {
             addInfoCard("No input devices detected.")
         }
     }
@@ -153,17 +164,16 @@ class InputSettingsActivity : Activity() {
             background = rounded(panel)
         }
 
-        val params = matchWrap()
+        val params = LinearLayout.LayoutParams(-1, -2)
         params.topMargin = 10
-        list.addView(card, params)
+
+        deviceList.addView(card, params)
     }
 
-    private fun rounded(color: Int) =
-        android.graphics.drawable.GradientDrawable().apply {
+    private fun rounded(color: Int): GradientDrawable {
+        return GradientDrawable().apply {
             setColor(color)
             cornerRadius = 18f
         }
-
-    private fun matchWrap() =
-        LinearLayout.LayoutParams(-1, -2)
+    }
 }
